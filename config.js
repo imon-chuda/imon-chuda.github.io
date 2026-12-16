@@ -6,5 +6,5 @@
 // 例） apiUrl: 'https://script.google.com/macros/s/AKfycbx…/exec',
 //
 window.PINMAP_CONFIG = {
-  apiUrl: 'https://script.google.com/macros/s/AKfycbwu0WP7ktvnQz0dha6lrHkWMKIsFCq-I9Bpb6hfZUOvkJLLM5BcdXg_BtwrqppYHOV0Fg/exec,
+  apiUrl: 'https://script.google.com/macros/s/AKfycbwu0WP7ktvnQz0dha6lrHkWMKIsFCq-I9Bpb6hfZUOvkJLLM5BcdXg_BtwrqppYHOV0Fg/exec',
 };
