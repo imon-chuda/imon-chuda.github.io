@@ -10,6 +10,20 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="地図ピン記録">
+<script>
+window.__errs=[];
+addEventListener('error',function(e){if(e.message)window.__errs.push({m:e.message,f:(e.filename||'').split('/').pop().split('?')[0],l:e.lineno||0})},true);
+addEventListener('load',function(){setTimeout(function(){
+ if(document.querySelector('.view:not([hidden])'))return;
+ var box=document.createElement('div');box.style.cssText='padding:24px 18px;max-width:640px;margin:0 auto;font-size:15px;line-height:1.7';
+ var h=document.createElement('h2');h.textContent='画面を表示できませんでした';h.style.fontSize='19px';box.appendChild(h);
+ var p=document.createElement('p');p.textContent='設定ファイル（config.js）またはアプリのファイル（index.html）の書式に誤りがある可能性があります。config.js の apiUrl の行で、URLが半角の \' と \' で囲まれているか確認してください。';box.appendChild(p);
+ window.__errs.forEach(function(x){var c=document.createElement('pre');c.style.cssText='white-space:pre-wrap;background:#f3f4f5;padding:8px 10px;border-radius:6px;font-size:13px';c.textContent=(x.f?x.f+' '+x.l+'行目：':'')+x.m;box.appendChild(c)});
+ var b=document.createElement('button');b.textContent='再読み込み';b.style.cssText='min-height:44px;padding:0 18px;margin-top:8px;font:inherit';b.onclick=function(){location.reload()};box.appendChild(b);
+ (document.querySelector('main')||document.body).appendChild(box);
+},2500)});
+</script>
+<script src="config.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -25,6 +39,7 @@ body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(
 .ms{font-family:"Material Symbols Outlined";font-weight:400;font-style:normal;font-size:24px;line-height:1;display:inline-block;white-space:nowrap;letter-spacing:normal;direction:ltr;font-feature-settings:"liga";-webkit-font-smoothing:antialiased;user-select:none;overflow:hidden;width:1em}
 button{font:inherit;color:inherit;cursor:pointer}
 input,select,textarea{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);width:100%;min-height:44px}
+[hidden]{display:none!important}
 :focus-visible{outline:3px solid #2b6fd6;outline-offset:2px}
 .btn{min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--card);border-radius:8px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
@@ -78,6 +93,7 @@ header h1{flex:1;margin:0 6px;font-size:18px;font-weight:700;line-height:1.2;ove
  <form class="login" id="lgForm" novalidate>
   <h2>地図ピン記録</h2>
   <p>ログインIDとパスワードを入力してください。</p>
+  <p class="warn" id="lgCfg" hidden></p>
   <label class="fld" id="lgUrlBox" hidden><span>接続先URL（Apps ScriptのウェブアプリURL）</span><input id="lgUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label>
   <label class="fld"><span>ログインID</span><input id="lgId" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="50"></label>
   <label class="fld"><span>パスワード</span><input id="lgPw" type="password" autocomplete="current-password" maxlength="100"></label>
@@ -270,9 +286,9 @@ const LIB={pdf:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.j
 const TYPES={text:'文字',number:'数値',long:'長文'};
 const COLS=[['no','No'],['lat','緯度'],['lng','経度'],['acc','位置精度(m)'],['src','取得方法'],['x','画像X(px)'],['y','画像Y(px)'],['by','登録者'],['created','登録日時'],['updated','更新日時'],['map','地図名']];
 const col=(m,k)=>(m.cols&&m.cols[k])||COLS.find(c=>c[0]===k)[1];
-/* ===== 管理者設定：Apps ScriptのウェブアプリURLをここに貼り付けて公開する ===== */
-https://script.google.com/macros/s/AKfycbwu0WP7ktvnQz0dha6lrHkWMKIsFCq-I9Bpb6hfZUOvkJLLM5BcdXg_BtwrqppYHOV0Fg/exec
-/* ============================================================================ */
+/* 管理者設定は config.js に記載する */
+const CFG_OK=/^https:\/\/script\.google\.com\/.+\/exec$/;
+const CONFIG=(()=>{const c=window.PINMAP_CONFIG,u=c&&typeof c.apiUrl==='string'?c.apiUrl.trim():'';return {apiUrl:CFG_OK.test(u)?u:'',raw:u,loaded:!!c}})();
 const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const apiUrl=()=>CONFIG.apiUrl||LS.get('pinmap.url')||'';
 const GS={get(){const g=LS.get('pinmap.gs')||{};const ss=LS.get('pinmap.sess');return {url:apiUrl(),session:ss&&ss.token,by:ss?ss.name:'',auto:g.auto!==false}},set(v){LS.set('pinmap.gs',{auto:v.auto})}};
@@ -952,6 +968,9 @@ async function exportXlsx(sheets,name){
 function showLogin(msg){
  gpsOff();if(closeModal)closeModal();busy(false);db&&db.close();db=null;S.map=null;
  $('#lgUrlBox').hidden=!!CONFIG.apiUrl;$('#lgUrl').value=LS.get('pinmap.url')||'';
+ const ce=(window.__errs||[]).find(x=>x.f==='config.js');
+ const cm=ce?`config.js の書式に誤りがあります（${ce.l}行目）。URLが半角の ' と ' で囲まれているか確認してください。`:CONFIG.raw&&!CONFIG.apiUrl?'config.js の apiUrl が正しい形式ではありません。「https://script.google.com/」で始まり「/exec」で終わるウェブアプリURLを設定してください。':'';
+ $('#lgCfg').hidden=!cm;$('#lgCfg').textContent=cm;
  $('#lgPw').value='';$('#lgErr').textContent=msg||'';
  const last=LS.get('pinmap.lastId');if(last&&!$('#lgId').value)$('#lgId').value=last;
  history.replaceState({v:'vLogin'},'');show('vLogin');
