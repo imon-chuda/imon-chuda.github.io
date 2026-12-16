@@ -1,5 +1,5 @@
 // オフライン用キャッシュ。index.html を更新したら VER を変更する。
-const VER='pinmap-v6';
+const VER='pinmap-v7';
 const CORE=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 const LIBS=[
  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',

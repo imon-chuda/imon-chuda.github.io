@@ -93,7 +93,7 @@ header h1{flex:1;margin:0 6px;font-size:18px;font-weight:700;line-height:1.2;ove
   <input id="fileIn" type="file" accept="image/*,application/pdf,.pdf" hidden>
   <button id="addMap" class="drop" type="button"><span class="ms">add_photo_alternate</span><span><b>地図を追加</b><small>画像（JPEG・PNG）またはPDFを選択してください。</small></span></button>
   <div id="maps"></div>
-  <p class="note">データはこの端末のブラウザ内に保存されます。機種変更や消去に備えて、定期的に出力またはバックアップを行ってください。</p>
+  <p class="note" id="syncNote"></p>
  </div>
 </section>
 
@@ -199,7 +199,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
    <button id="selMode" class="btn sm danger" type="button"><span class="ms">checklist</span>選択して削除</button>
    <button id="exCsv" class="btn sm" type="button"><span class="ms">download</span>CSV出力</button>
    <button id="exXlsx" class="btn sm" type="button"><span class="ms">table_view</span>Excel出力</button>
-   <button id="exGs" class="btn sm primary" type="button"><span class="ms">cloud_upload</span>スプレッドシート送信<span id="gsN"></span></button>
+   <button id="exGs" class="btn sm primary" type="button"><span class="ms">sync</span>今すぐ同期<span id="gsN"></span></button>
   </div>
   <div id="selBar"></div>
   <p class="cnt" id="cnt"></p>
@@ -378,13 +378,13 @@ const S={maps:[],map:null,pins:[],tf:null,v:{s:1,x:0,y:0},minS:.1,mode:'view',gp
 function bar(){
  const v=S.view,h=$('#bar');
  if(v==='vLogin')h.innerHTML='<h1>地図ピン記録</h1>';
- else if(v==='vList')h.innerHTML=`<h1>地図ピン記録</h1><button class="ib" id="hMenu" type="button" aria-label="メニュー"><span class="ms">more_vert</span></button>`;
+ else if(v==='vList')h.innerHTML=`<h1>地図ピン記録</h1><button class="ib" id="hSync" type="button" aria-label="今すぐ同期"><span class="ms">sync</span></button><button class="ib" id="hMenu" type="button" aria-label="メニュー"><span class="ms">more_vert</span></button>`;
  else if(v==='vMap')h.innerHTML=`<button class="ib" id="hBack" type="button" aria-label="戻る"><span class="ms">arrow_back</span></button><h1>${esc(S.map.name)}</h1><button class="ib" id="hPins" type="button" aria-label="ピン一覧"><span class="ms">list_alt</span></button><button class="ib" id="hSet" type="button" aria-label="地図設定"><span class="ms">settings</span></button>`;
  else h.innerHTML=`<button class="ib" id="hBack" type="button" aria-label="戻る"><span class="ms">arrow_back</span></button><h1>ピン一覧（${esc(S.map.name)}）</h1>`;
 }
 function show(v){S.view=v;$$('.view').forEach(e=>e.hidden=e.id!==v);bar()}
 $('#bar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.id==='hBack')history.back();else if(b.id==='hPins')openPins();else if(b.id==='hSet')mapSettings();else if(b.id==='hMenu')listMenu()});
+ if(b.id==='hBack')history.back();else if(b.id==='hPins')openPins();else if(b.id==='hSet')mapSettings();else if(b.id==='hMenu')listMenu();else if(b.id==='hSync')syncNow(true)});
 addEventListener('popstate',e=>{
  if(closeModal){closeModal()}
  if(S.view==='vLogin'||!db){history.replaceState({v:'vLogin'},'');return}
@@ -399,7 +399,8 @@ async function renderList(){
  S.maps=(await getAll('maps')).sort((a,b)=>b.created-a.created);
  const cnt={};(await getAll('pins')).forEach(p=>cnt[p.mapId]=(cnt[p.mapId]||0)+1);
  S.thumbs.forEach(u=>URL.revokeObjectURL(u));S.thumbs=[];
- $('#maps').innerHTML=S.maps.length?S.maps.map(m=>`<button class="mapcard" type="button" data-id="${esc(m.id)}"><img alt=""><span class="mc"><b>${esc(m.name)}</b><small>ピン ${cnt[m.id]||0}件・基準点 ${m.calib.length}点${m.calib.length<2?'<span class="tag">現在地 未対応</span>':''}</small></span></button>`).join(''):'<p class="empty">登録済みの地図はありません。</p>';
+ const last=LS.get(LK());$('#syncNote').textContent=`地図とピンは、ログインできる全員の端末で共有します。最終同期：${last?fmt(last):'未同期'}`;
+ $('#maps').innerHTML=S.maps.length?S.maps.map(m=>`<button class="mapcard" type="button" data-id="${esc(m.id)}"><img alt=""><span class="mc"><b>${esc(m.name)}</b><small>ピン ${cnt[m.id]||0}件・基準点 ${m.calib.length}点${m.calib.length<2?'<span class="tag">現在地 未対応</span>':''}${m.blob?'':'<span class="tag">画像未取得</span>'}</small></span></button>`).join(''):'<p class="empty">登録済みの地図はありません。</p>';
  $$('#maps .mapcard').forEach((el,i)=>{const t=S.maps[i].thumb;if(t){const u=URL.createObjectURL(t);S.thumbs.push(u);el.querySelector('img').src=u}});
 }
 $('#maps').addEventListener('click',e=>{const c=e.target.closest('.mapcard');if(c)openMap(c.dataset.id)});
@@ -412,15 +413,15 @@ $('#fileIn').onchange=async e=>{
   const r=isPdf?await pdfImage(f):await normImage(f);
   if(!r){busy(false);return}
   const m={id:uid(),name:f.name.replace(/\.[^.]+$/,'').slice(0,60)||'地図',blob:r.blob,thumb:await thumb(r.blob),w:r.w,h:r.h,calib:[],fields:defFields(),created:Date.now()};
-  await put('maps',m);busy(false);toast('地図を登録しました。基準点を2点以上設定すると現在地を表示できます。');openMap(m.id);
+  await put('maps',m);busy(false);toast('地図を登録しました。基準点を2点以上設定すると現在地を表示できます。');openMap(m.id);autoSync();
  }catch(err){busy(false);toast('地図を読み込めませんでした。'+(err&&err.message||''))}
 };
 
 async function listMenu(){
  const pr=modal('メニュー',`<div class="menu">
   <div class="meta">ログイン中：${esc((sess()||{}).name||'')}（${esc((sess()||{}).id||'')}）</div>
-  <button class="btn" id="mGs" type="button"><span class="ms">cloud_sync</span>送信設定</button>
-  <button class="btn" id="mGsAll" type="button"><span class="ms">cloud_upload</span>全地図をスプレッドシートへ送信</button>
+  <button class="btn" id="mGsAll" type="button"><span class="ms">sync</span>今すぐ同期</button>
+  <button class="btn" id="mGs" type="button"><span class="ms">cloud_sync</span>同期設定</button>
   <button class="btn" id="mAll" type="button"><span class="ms">table_view</span>全地図のExcel出力（地図ごとにシート）</button>
   <button class="btn" id="mBk" type="button"><span class="ms">save</span>バックアップ出力（JSON）</button>
   <button class="btn" id="mRs" type="button"><span class="ms">upload_file</span>バックアップ読込</button>
@@ -429,14 +430,14 @@ async function listMenu(){
   <input id="rsIn" type="file" accept="application/json,.json" hidden></div>
   <p class="hintx">バックアップには地図画像とピンがすべて含まれます。別の端末へ移すときにも使用します。</p>`,[{label:'閉じる',val:0}]);
  $('#mGs').onclick=()=>{closeModal();setTimeout(gsSettings)};
- $('#mGsAll').onclick=()=>{closeModal();syncAll()};
+ $('#mGsAll').onclick=()=>{closeModal();syncNow(true)};
  $('#mPw').onclick=()=>{closeModal();setTimeout(changePw)};
  $('#mOut').onclick=()=>{closeModal();setTimeout(logout)};
  $('#mAll').onclick=async()=>{closeModal();const ms=await getAll('maps');if(!ms.length)return toast('出力するデータはありません。');const sh=[];for(const m of ms)sh.push([m.name,tableOf(m,await pinsOf(m.id))]);exportXlsx(sh,`地図ピン_全地図_${stamp()}.xlsx`)};
- $('#mBk').onclick=async()=>{closeModal();busy('バックアップを作成中…');try{const ms=await getAll('maps'),ps=await getAll('pins');const out=[];for(const m of ms)out.push({...m,blob:await b64(m.blob),thumb:m.thumb?await b64(m.thumb):null});download(new Blob([JSON.stringify({app:'pinmap',ver:1,at:Date.now(),maps:out,pins:ps})],{type:'application/json'}),`地図ピン_バックアップ_${stamp()}.json`);toast('バックアップを出力しました。')}finally{busy(false)}};
+ $('#mBk').onclick=async()=>{closeModal();busy('バックアップを作成中…');try{const ms=(await getAll('maps')).filter(m=>m.blob),ps=await getAll('pins');const out=[];for(const m of ms)out.push({...m,blob:await b64(m.blob),thumb:m.thumb?await b64(m.thumb):null});download(new Blob([JSON.stringify({app:'pinmap',ver:1,at:Date.now(),maps:out,pins:ps})],{type:'application/json'}),`地図ピン_バックアップ_${stamp()}.json`);toast('バックアップを出力しました。')}finally{busy(false)}};
  $('#mRs').onclick=()=>$('#rsIn').click();
  $('#rsIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;closeModal();busy('読み込み中…');
-  try{const j=JSON.parse(await f.text());if(j.app!=='pinmap')throw 0;const keep=new Set(j.pins.map(p=>p.id));for(const m of j.maps){const old=await getOne('maps',m.id);const nm={...m,sheetSig:old?old.sheetSig:m.sheetSig,delQueue:old?old.delQueue:m.delQueue,blob:await unb64(m.blob),thumb:m.thumb?await unb64(m.thumb):null};await put('maps',nm);await relocateImported(old,nm,keep)}for(const p of j.pins)await put('pins',p);await renderList();toast(`地図${j.maps.length}件・ピン${j.pins.length}件を読み込みました。`)}
+  try{const j=JSON.parse(await f.text());if(j.app!=='pinmap')throw 0;const keep=new Set(j.pins.map(p=>p.id));for(const m of j.maps){const old=await getOne('maps',m.id);const nm={...m,sh:undefined,stRev:undefined,sheetSig:old?old.sheetSig:undefined,delQueue:old?old.delQueue:[],blob:await unb64(m.blob),thumb:m.thumb?await unb64(m.thumb):null};await put('maps',nm);await relocateImported(old,nm,keep)}for(const p of j.pins)await put('pins',{...p,sh:undefined});await renderList();autoSync();toast(`地図${j.maps.length}件・ピン${j.pins.length}件を読み込みました。`)}
   catch{toast('バックアップファイルの形式が正しくありません。')}finally{busy(false)}};
  await pr;
 }
@@ -446,6 +447,7 @@ async function unb64(s){const [h,d]=s.split(',');const bin=atob(d),u=new Uint8Ar
 /* ---------- 地図表示 ---------- */
 async function openMap(id,replace){
  const m=await getOne('maps',id);if(!m)return;
+ if(!m.blob){busy('地図画像を取得中…');try{await fetchImage(m);await put('maps',m)}catch(e){busy(false);return toast('地図画像を取得できません。'+e.message)}busy(false)}
  S.map=m;S.pins=(await pinsOf(id)).sort((a,b)=>a.no-b.no);S.tf=buildTf(m.calib);S.mode='view';S.ghost=null;S.selPin=null;$('#sq').value='';$('#side').hidden=!S.side;
  if(S.imgUrl)URL.revokeObjectURL(S.imgUrl);S.imgUrl=URL.createObjectURL(m.blob);
  const im=$('#mapImg');im.style.width=m.w+'px';im.style.height=m.h+'px';im.src=S.imgUrl;
@@ -573,7 +575,7 @@ function gpsOn(){
   e=>{toast(gpsErr(e));if(e.code===1)gpsOff()},{enableHighAccuracy:true,maximumAge:3000,timeout:30000});
  renderMode();
 }
-function gpsOff(){if(S.watch!=null)navigator.geolocation.clearWatch(S.watch);S.watch=null;S.gps=null;if(S.view==='vMap'){renderMode();place()}}
+function gpsOff(){if(S.watch!=null)navigator.geolocation.clearWatch(S.watch);S.watch=null;S.gps=null;if(S.view==='vMap'&&S.map){renderMode();place()}}
 function chip(){
  const c=$('#chip');if(S.watch==null){c.hidden=true;return}c.hidden=false;
  if(!S.gps){c.innerHTML='<span class="ms">my_location</span>現在地を取得中…';return}
@@ -662,7 +664,7 @@ async function pinForm(p){
   p.vals={...p.vals,...vals};const now=Date.now();if(isNew){p.id=uid();p.created=now}p.updated=now;
   await put('pins',p);if(isNew)S.pins.push(p);S.selPin=p.id;toast(isNew?'ピンを登録しました。':'保存しました。');autoSync();
  }else if(r==='del'){
-  if(await ask('ピン削除',`ピン No.${p.no} を削除します。この操作は取り消せません。よろしいですか？`)){await del('pins',p.id);S.pins=S.pins.filter(q=>q.id!==p.id);if(p.syncedAt){S.map.delQueue=[...(S.map.delQueue||[]),p.id];await put('maps',S.map)}toast('削除しました。');autoSync()}
+  if(await ask('ピン削除',`ピン No.${p.no} を削除します。${p.sh?'ほかの端末とスプレッドシートからも削除します。':''}この操作は取り消せません。よろしいですか？`)){await del('pins',p.id);S.pins=S.pins.filter(q=>q.id!==p.id);if(p.sh){S.map.delQueue=[...(S.map.delQueue||[]),p.id];await put('maps',S.map)}toast('削除しました。');autoSync()}
  }
  if(S.view==='vMap')renderMarks();else if(S.view==='vPins')renderPins();
 }
@@ -693,7 +695,7 @@ async function fieldEditor(){
  if(await pr!=='save')return false;
  m.fields=fs.map(f=>({...f,label:f.label.trim()}));
  m.cols={};COLS.forEach(([k,d])=>{if(cols[k]!==d)m.cols[k]=cols[k]});
- await put('maps',m);toast('項目名を保存しました。');
+ await put('maps',m);toast('項目名を保存しました。');autoSync();
  if(S.view==='vPins')renderPins();
  return true;
 }
@@ -704,16 +706,14 @@ async function mapSettings(){
  const pr=modal('地図設定',`<label class="fld"><span>地図名</span><input id="sName" value="${esc(m.name)}" maxlength="60"></label>
   <div class="menu"><button class="btn" id="sFld" type="button"><span class="ms">edit</span>項目名の編集（${m.fields.map(f=>esc(f.label)).join('・')}）</button></div>
   <div class="menu"><button class="btn" id="sRep" type="button"><span class="ms">swap_horiz</span>地図ファイルの差し替え（ピン・基準点は維持）</button></div>
-  <div class="menu"><button class="btn" id="sShare" type="button"><span class="ms">share</span>共有用ファイル出力（地図・基準点・項目、ピンなし）</button></div>
-  <p class="hintx">共有用ファイルをほかの端末で「メニュー → バックアップ読込」すると、同じ地図・同じスプレッドシートのシートに記録できます。</p>
+  <p class="hintx">地図名・基準点・項目名・地図ファイルの変更は、同期したときにほかの端末にも反映されます。</p>
   <p class="err" id="sErr"></p>
   <div class="menu" style="margin-top:16px"><button class="btn danger" id="sPinAll" type="button"><span class="ms">delete_sweep</span>この地図のピンを全件削除</button><button class="btn danger" id="sDel" type="button"><span class="ms">delete</span>この地図を削除</button></div>`,
   [{label:'キャンセル',val:null},{label:'保存',cls:'primary',val:'save',check:()=>{nm=$('#sName').value.trim();if(!nm){$('#sErr').textContent='地図名を入力してください。';return false}return true}}]);
  $('#sFld').onclick=()=>{edit=true;closeModal()};
  $('#sRep').onclick=()=>{closeModal();replaceMap()};
  $('#sPinAll').onclick=()=>{closeModal();if(!S.pins.length)return toast('削除するピンはありません。');deletePins(S.pins.map(p=>p.id),true)};
- $('#sShare').onclick=async()=>{if(m.relocate||m.recalib)return toast('基準点の設定を完了してから出力してください。');const {sheetSig,delQueue,...rest}=m;download(new Blob([JSON.stringify({app:'pinmap',ver:1,at:Date.now(),maps:[{...rest,blob:await b64(m.blob),thumb:m.thumb?await b64(m.thumb):null}],pins:[]})],{type:'application/json'}),`${safeName(m.name)}_共有用_${stamp()}.json`);toast('共有用ファイルを出力しました。')};
- $('#sDel').onclick=async()=>{closeModal();if(await ask('地図削除',`「${m.name}」とピン${S.pins.length}件を削除します。スプレッドシートのシートは削除しません。この操作は取り消せません。よろしいですか？`)){for(const p of S.pins)await del('pins',p.id);await del('maps',m.id);gpsOff();S.map=null;toast('削除しました。');history.back()}};
+ $('#sDel').onclick=async()=>{closeModal();if(await ask('地図削除',`「${m.name}」とピン${S.pins.length}件を、すべての端末から削除します（スプレッドシートの閲覧用シートは残ります）。この操作は取り消せません。よろしいですか？`)){for(const p of S.pins)await del('pins',p.id);await del('maps',m.id);if(m.sh)LS.set(DK(),[...(LS.get(DK())||[]),m.id]);gpsOff();S.map=null;toast('削除しました。');history.back();autoSync()}};
  const r=await pr;
  if(edit)return fieldEditor();
  if(r==='save'){m.name=nm;await put('maps',m);bar();toast('保存しました。');autoSync()}
@@ -761,12 +761,12 @@ async function relocateImported(old,m,keep){
 
 /* ---------- ピンの削除（選択・全件） ---------- */
 async function deletePins(ids,all){
- const n=ids.length,sent=S.pins.filter(p=>ids.includes(p.id)&&p.syncedAt).length;
- if(!await ask(all?'ピン全件削除':'ピン削除',`${all?`この地図のピン${n}件をすべて`:`選択したピン${n}件を`}削除します。${sent?`スプレッドシートに送信済みの${sent}件は、シートの行も削除します。`:''}この操作は取り消せません。よろしいですか？`))return false;
+ const n=ids.length,sent=S.pins.filter(p=>ids.includes(p.id)&&p.sh).length;
+ if(!await ask(all?'ピン全件削除':'ピン削除',`${all?`この地図のピン${n}件をすべて`:`選択したピン${n}件を`}削除します。${sent?`共有済みの${sent}件は、ほかの端末とスプレッドシートからも削除します。`:''}この操作は取り消せません。よろしいですか？`))return false;
  busy('削除中…');
  try{
   const q=new Set(S.map.delQueue||[]);
-  for(const id of ids){const p=S.pins.find(x=>x.id===id);await del('pins',id);if(p&&p.syncedAt)q.add(id)}
+  for(const id of ids){const p=S.pins.find(x=>x.id===id);await del('pins',id);if(p&&p.sh)q.add(id)}
   S.map.delQueue=[...q];await put('maps',S.map);
   S.pins=S.pins.filter(p=>!ids.includes(p.id));S.sel=null;
  }finally{busy(false)}
@@ -791,7 +791,7 @@ function renderPins(){
  if(!list.length){$('#pinTbl').innerHTML=`<p class="empty">${q?'該当するピンはありません。':'ピンはありません。'}</p>`;return}
  const head=[col(m,'no'),...fs.map(f=>f.label),col(m,'lat'),col(m,'lng'),col(m,'src'),col(m,'created')];
  const ck=p=>sel?`<td class="ck" data-l="選択"><input type="checkbox" tabindex="-1" aria-label="No.${p.no}を選択"${sel.has(p.id)?' checked':''}></td>`:'';
- const cfg=GS.get();$('#gsN').textContent=`（未送信 ${unsent(m,S.pins)}件）`;
+ const cfg=GS.get();{const n=unsent(m,S.pins);$('#gsN').textContent=n?`（未送信 ${n}件）`:''}
  $('#pinTbl').innerHTML=`<div class="tbl"><table class="stack"><thead><tr>${sel?'<th class="ck">選択</th>':''}${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${list.map(p=>{const [la,ln]=pinLL(p,S.tf);const L=j=>`data-l="${esc(head[j])}"`;return `<tr data-id="${esc(p.id)}"${sel&&sel.has(p.id)?' class="sel"':''}>${ck(p)}<td class="num" ${L(0)}>${p.no}</td>${fs.map((f,j)=>`<td class="${f.type==='number'?'num':'w'}" ${L(j+1)}>${esc(p.vals[f.id]??'')}</td>`).join('')}<td class="num" ${L(fs.length+1)}>${la!=null?la.toFixed(6):''}</td><td class="num" ${L(fs.length+2)}>${ln!=null?ln.toFixed(6):''}</td><td ${L(fs.length+3)}>${p.src==='gps'?'現在地':'地図上で指定'}</td><td ${L(fs.length+4)}>${fmt(p.created)}</td></tr>`}).join('')}</tbody></table></div>`;
 }
 $('#q').addEventListener('input',renderPins);
@@ -802,16 +802,18 @@ const headOf=m=>[col(m,'no'),...m.fields.map(f=>f.label),col(m,'lat'),col(m,'lng
 const rowOf=(m,tf,p)=>{const [la,ln]=pinLL(p,tf);return [p.no,...m.fields.map(f=>p.vals[f.id]??''),la==null?'':+la.toFixed(7),ln==null?'':+ln.toFixed(7),p.acc==null?'':Math.round(p.acc*10)/10,p.src==='gps'?'現在地':'地図上で指定',Math.round(p.x),Math.round(p.y),p.by||'',fmt(p.created),fmt(p.updated),m.name]};
 function tableOf(m,pins){const tf=buildTf(m.calib);return [headOf(m),...pins.slice().sort((a,b)=>a.no-b.no).map(p=>rowOf(m,tf,p))]}
 $('#exCols').onclick=()=>fieldEditor();
-$('#exGs').onclick=async()=>{
- busy('スプレッドシートに送信中…');
- try{const n=await syncMap(S.map.id);toast(n?`${n}件をスプレッドシートに送信しました。`:'未送信のデータはありません。')}catch(e){toast(e.message)}finally{busy(false);renderPins()}
-};
+$('#exGs').onclick=()=>syncNow(true);
 
 /* ---------- Googleスプレッドシート連携 ---------- */
 const keysOf=m=>['no',...m.fields.map(f=>'f:'+f.id),'lat','lng','acc','src','x','y','by','created','updated','map'];
 const sig=m=>JSON.stringify([headOf(m),keysOf(m),m.calib,m.name,m.rev||1]);
-const isUnsent=p=>!p.syncedAt||p.updated>p.syncedAt;
-function unsent(m,pins){return (m.sheetSig&&m.sheetSig!==sig(m)?pins.length:pins.filter(isUnsent).length)+(m.delQueue||[]).length}
+const hash=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(Math.imul(h,33)^t.charCodeAt(i))>>>0;return h.toString(36)+'.'+t.length.toString(36)};
+const pinData=p=>({id:p.id,mapId:p.mapId,no:p.no,x:p.x,y:p.y,src:p.src,lat:p.lat??null,lng:p.lng??null,acc:p.acc??null,by:p.by||'',vals:p.vals||{},created:p.created,updated:p.updated});
+const mapMeta=m=>({id:m.id,name:m.name,w:m.w,h:m.h,calib:m.calib,fields:m.fields,cols:m.cols||{},rev:m.rev||1,created:m.created});
+const pinH=p=>hash(JSON.stringify(pinData(p))),mapH=m=>hash(JSON.stringify(mapMeta(m)));
+const isUnsent=p=>p.sh!==pinH(p);
+const mapBusy=m=>!!(m.relocate||m.recalib);
+function unsent(m,pins){return pins.filter(isUnsent).length+(m.delQueue||[]).length}
 async function api(body,url=apiUrl()){
  if(!url)throw new Error('接続先URLが設定されていません。');
  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),45000);
@@ -829,46 +831,106 @@ async function gsPost(body){
  if(!j.ok){if(j.error==='session'){expired();throw new Error('ログインの有効期限が切れたか、アカウントが無効になりました。')}throw new Error(j.error||'スプレッドシートへの送信に失敗しました。')}
  return j;
 }
-async function syncMap(id){
- const m=S.map&&S.map.id===id?S.map:await getOne('maps',id);if(!m||m.relocate||m.recalib)return 0;
- const pins=await pinsOf(id),tf=buildTf(m.calib),sg=sig(m),dels=m.delQueue||[];
- const full=m.sheetSig!==sg;
- if(full&&!pins.length&&!m.sheetSig)return 0;
- const send=full?pins:pins.filter(isUnsent);
- if(!full&&!send.length&&!dels.length)return 0;
- await gsPost({action:'upsert',full,mapId:m.id,mapName:m.name,header:headOf(m),keys:keysOf(m),textCols:m.fields.map((f,i)=>f.type==='number'?-1:i+1).filter(i=>i>0),
-  rows:send.map(p=>({id:p.id,values:rowOf(m,tf,p)})),deletes:full?[]:dels});
+const DK=()=>'pinmap.mapDel.'+(sess()||{}).id,CK=()=>'pinmap.cur.'+(sess()||{}).id,LK=()=>'pinmap.last.'+(sess()||{}).id;
+const mapObj=async id=>S.map&&S.map.id===id?S.map:await getOne('maps',id);
+async function fetchImage(m){
+ const im=await gsPost({action:'getMapImage',id:m.id});
+ m.blob=await unb64(`data:${im.mime};base64,${im.data}`);m.thumb=await thumb(m.blob);m.stRev=im.imgRev;return m;
+}
+async function pushMap(m){
+ if(mapBusy(m)||!m.blob)return;
+ const img=(m.rev||1)!==m.stRev,h=mapH(m);
+ if(!img&&h===m.sh)return;
+ const j=await gsPost({action:'putMap',meta:mapMeta(m),mt:Date.now(),image:img?{mime:m.blob.type||'image/jpeg',data:(await b64(m.blob)).split(',')[1]}:null});
+ m.sh=h;m.stRev=m.rev||1;await put('maps',m);
+ return j;
+}
+async function pushPins(m,changed){
+ if(mapBusy(m))return 0;
+ const pins=await pinsOf(m.id),tf=buildTf(m.calib),sg=sig(m),dels=[...(m.delQueue||[])];
+ const dirty=pins.filter(isUnsent),full=m.sheetSig!==sg&&pins.length>0;
+ if(!full&&!dirty.length&&!dels.length){if(m.sheetSig!==sg){m.sheetSig=sg;await put('maps',m)}return 0}
  const now=Date.now();
- for(const p of send){const cur=await getOne('pins',p.id);if(cur&&cur.updated===p.updated){cur.syncedAt=now;await put('pins',cur)}
-  const mem=S.pins.find(q=>q.id===p.id);if(mem&&mem.updated===p.updated)mem.syncedAt=now}
+ const j=await gsPost({action:'upsert',full,mapId:m.id,mapName:m.name,header:headOf(m),keys:keysOf(m),textCols:m.fields.map((f,i)=>f.type==='number'?-1:i+1).filter(i=>i>0),
+  rows:(full?pins:dirty).map(p=>({id:p.id,values:rowOf(m,tf,p)})),recs:dirty.map(p=>({id:p.id,mt:now,data:pinData(p)})),deletes:dels});
+ const ren=j.renum||{};
+ for(const p of dirty){
+  const cur=await getOne('pins',p.id);if(!cur||pinH(cur)!==pinH(p))continue; // 送信中に変更されたものは次回
+  if(ren[p.id]){cur.no=ren[p.id];changed.add(m.id)}
+  cur.sh=pinH(cur);await put('pins',cur);
+ }
+ for(const c of j.current||[])await applyPin(c,changed,true);
  m.sheetSig=sg;m.delQueue=(m.delQueue||[]).filter(x=>!dels.includes(x));await put('maps',m);
- return full?Math.max(send.length,1):send.length+dels.length;
+ return dirty.length+dels.length;
+}
+async function applyPin(r,changed,force){
+ const loc=await getOne('pins',r.id);
+ if(r.deleted){if(loc){await del('pins',r.id);changed.add(loc.mapId)}return}
+ if(loc&&isUnsent(loc)&&!force)return; // この端末の未送信の変更を優先（次回送信）
+ const np={...(loc||{}),...r.data};delete np.anchor;np.sh=pinH(np);await put('pins',np);changed.add(np.mapId);
+}
+async function pull(changed){
+ const since=LS.get(CK())||0;
+ const j=await gsPost({action:'pull',since});
+ for(const r of j.maps){
+  const loc=await mapObj(r.id)||await getOne('maps',r.id);
+  if(r.deleted){if(loc){for(const p of await pinsOf(r.id))await del('pins',p.id);await del('maps',r.id);changed.add(r.id)}continue}
+  if(loc&&(mapBusy(loc)||mapH(loc)!==loc.sh&&loc.sh!==undefined))continue; // 作業中・未送信の変更あり
+  const nm={...(loc||{delQueue:[]}),...r.meta};nm.sh=mapH(nm);nm.sheetSig=sig(nm);
+  if(!nm.blob||nm.stRev!==r.imgRev){try{await fetchImage(nm)}catch(e){if(!loc)nm.blob=null}}
+  await put('maps',nm);changed.add(r.id);
+ }
+ for(const r of j.pins)await applyPin(r,changed);
+ LS.set(CK(),j.ts);
 }
 let syncing=false,again=false;
-async function autoSync(){
- const cfg=GS.get();if(!cfg.url||!cfg.auto||!S.map||!navigator.onLine)return;
+async function syncNow(manual){
+ if(!sess()||!db)return;
+ if(!navigator.onLine){if(manual)toast('通信できないため同期できません。');return}
  if(syncing){again=true;return}
- syncing=true;
- try{let n=0;do{again=false;n+=await syncMap(S.map.id)}while(again);if(n)toast('スプレッドシートに送信しました。')}
- catch(e){toast('スプレッドシートに送信できませんでした。未送信のデータは次回送信します。')}
- finally{syncing=false;if(S.view==='vPins')renderPins()}
+ syncing=true;if(manual)busy('同期中…');
+ const changed=new Set();let err=null,n=0;
+ try{
+  do{again=false;
+   for(const id of LS.get(DK())||[]){await gsPost({action:'delMap',id});LS.set(DK(),(LS.get(DK())||[]).filter(x=>x!==id))}
+   for(const {id} of await getAll('maps')){const m=await mapObj(id);if(!m)continue;await pushMap(m);n+=await pushPins(m,changed)}
+   await pull(changed);
+  }while(again);
+  LS.set(LK(),Date.now());
+ }catch(e){err=e}
+ finally{syncing=false;busy(false)}
+ if(err){if(manual||!syncNow.warned)toast('同期できませんでした。'+err.message);syncNow.warned=true}
+ else{syncNow.warned=false;if(manual)toast('同期しました。')}
+ await afterSync(changed);
 }
-addEventListener('online',autoSync);
+async function afterSync(changed){
+ if(!db)return;
+ if(S.view==='vList')return renderList();
+ if(!S.map)return;
+ const m=await getOne('maps',S.map.id);
+ if(!m){toast('この地図はほかの端末で削除されました。');S.map=null;gpsOff();if(closeModal)closeModal();history.replaceState({v:'vList'},'');show('vList');return renderList()}
+ const imgChanged=m.blob!==S.map.blob&&(m.rev!==S.map.rev||!S.map.blob);
+ if(changed.has(m.id)){S.map=m;S.tf=buildTf(m.calib)}
+ S.pins=(await pinsOf(m.id)).sort((a,b)=>a.no-b.no);
+ if(imgChanged&&m.blob){if(S.imgUrl)URL.revokeObjectURL(S.imgUrl);S.imgUrl=URL.createObjectURL(m.blob);const im=$('#mapImg');im.style.width=m.w+'px';im.style.height=m.h+'px';im.src=S.imgUrl;if(S.view==='vMap')fit()}
+ if(S.view==='vMap'){bar();renderMarks();renderMode()}else if(S.view==='vPins'){bar();renderPins()}
+}
+let ast=0;
+function autoSync(){if(!GS.get().auto)return;clearTimeout(ast);ast=setTimeout(()=>syncNow(false),400)}
+addEventListener('online',()=>syncNow(false));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&GS.get().auto)syncNow(false)});
+setInterval(()=>{if(document.visibilityState==='visible'&&GS.get().auto)syncNow(false)},60000);
 async function gsSettings(){
- const c=GS.get(),ss=sess();
- const pr=modal('送信設定',`<div class="meta">ログイン中：${esc(ss?ss.name:'')}（${esc(ss?ss.id:'')}）<br>ログイン有効期限：${ss?fmt(ss.exp):''}</div>
-  <label class="chk"><input type="checkbox" id="gAuto"${c.auto?' checked':''}>ピンの登録・変更・削除のたびに自動で送信する</label>
+ const c=GS.get(),ss=sess(),last=LS.get(LK());
+ const pr=modal('同期設定',`<div class="meta">ログイン中：${esc(ss?ss.name:'')}（${esc(ss?ss.id:'')}）<br>ログイン有効期限：${ss?fmt(ss.exp):''}<br>最終同期：${last?fmt(last):'未同期'}</div>
+  <label class="chk"><input type="checkbox" id="gAuto"${c.auto?' checked':''}>自動で同期する（変更時・1分ごと・アプリを開いたとき）</label>
   <button class="btn sm" id="gTest" type="button"><span class="ms">wifi_tethering</span>接続テスト</button>
   <p class="err" id="gMsg"></p>
-  <p class="hintx">地図ごとにシートを作成し、ピン1件を1行として書き込みます。地図画像は送信しません。圏外で登録したピンは「未送信」として残り、通信が戻ったときに送信します。</p>`,
+  <p class="hintx">地図とピンは、ログインできる全員の端末で共有します。地図画像は管理者のGoogleドライブに、ピンはスプレッドシートに保存します。圏外で登録・変更したピンは「未送信」として端末に残り、通信が戻ったときに同期します。</p>`,
   [{label:'キャンセル',val:null},{label:'保存',cls:'primary',val:'save'}]);
  $('#gTest').onclick=async()=>{const m=$('#gMsg'),b=$('#gTest');b.disabled=true;m.className='hintx';m.textContent='接続中…';
   try{const j=await gsPost({action:'me'});m.className='ok';m.textContent=`接続しました（スプレッドシート：${j.sheet||''}）。`}catch(e){m.className='err';m.textContent=e.message}b.disabled=false};
  if(await pr==='save'){GS.set({auto:$('#gAuto').checked});toast('保存しました。');if(S.view==='vPins')renderPins()}
-}
-async function syncAll(){
- busy('スプレッドシートに送信中…');let n=0;
- try{for(const m of await getAll('maps'))n+=await syncMap(m.id);toast(n?`${n}件をスプレッドシートに送信しました。`:'未送信のデータはありません。')}catch(e){toast(e.message)}finally{busy(false)}
 }
 $('#exCsv').onclick=()=>{
  if(!S.pins.length)return toast('出力するピンはありません。');
@@ -931,8 +993,8 @@ async function changePw(){
 async function start(){
  const ss=sess();if(!ss)return showLogin();
  try{db=await openDB(ss.id)}catch{showLogin('ブラウザの保存領域を利用できません。プライベートブラウズを解除してください。');return}
- history.replaceState({v:'vList'},'');show('vList');renderList();
- if(navigator.onLine)api({action:'me',session:ss.token}).then(j=>{if(!j.ok&&j.error==='session')expired()}).catch(()=>{});
+ history.replaceState({v:'vList'},'');show('vList');await renderList();
+ syncNow(false);
 }
 
 /* ---------- 起動 ---------- */
