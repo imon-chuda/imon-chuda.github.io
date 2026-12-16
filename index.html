@@ -235,7 +235,7 @@ const TYPES={text:'文字',number:'数値',long:'長文'};
 const COLS=[['no','No'],['lat','緯度'],['lng','経度'],['acc','位置精度(m)'],['src','取得方法'],['x','画像X(px)'],['y','画像Y(px)'],['by','登録者'],['created','登録日時'],['updated','更新日時'],['map','地図名']];
 const col=(m,k)=>(m.cols&&m.cols[k])||COLS.find(c=>c[0]===k)[1];
 /* ===== 管理者設定：Apps ScriptのウェブアプリURLをここに貼り付けて公開する ===== */
-const CONFIG={apiUrl:''};
+https://script.google.com/macros/s/AKfycbwu0WP7ktvnQz0dha6lrHkWMKIsFCq-I9Bpb6hfZUOvkJLLM5BcdXg_BtwrqppYHOV0Fg/exec
 /* ============================================================================ */
 const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const apiUrl=()=>CONFIG.apiUrl||LS.get('pinmap.url')||'';
