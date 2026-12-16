@@ -99,18 +99,36 @@ header h1{flex:1;margin:0 6px;font-size:18px;font-weight:700;line-height:1.2;ove
 
 <style>
 #vMap{display:flex;flex-direction:column}
+.mapwrap{flex:1;display:flex;min-height:0}
 #stage{flex:1;position:relative;overflow:hidden;touch-action:none;background:#cfd4d9;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #mapImg{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;pointer-events:none;-webkit-user-drag:none;image-rendering:auto}
 #marks{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .pin{position:absolute;left:0;top:0;width:30px;height:30px;margin:-39px 0 0 -15px;padding:0;border:2px solid #fff;border-radius:50%;background:var(--pin);color:#fff;font-size:12px;font-weight:700;line-height:1;pointer-events:auto;box-shadow:0 1px 4px #0007;display:grid;place-items:center}
 .pin::after{content:"";position:absolute;left:50%;top:100%;margin-left:-6px;border:6px solid transparent;border-top:9px solid #fff;border-bottom:0}
 .pin.ghost{background:var(--acc);color:var(--ink)}
+.pin.on{background:var(--acc);color:var(--ink);z-index:3;box-shadow:0 0 0 3px var(--ink),0 2px 8px #0008}
+#side{flex:none;width:clamp(150px,34vw,300px);background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;padding-bottom:0}
+#side[hidden]{display:none}
+.sd-h{padding:8px;border-bottom:1px solid var(--line)}
+.sd-h input{min-height:40px;padding:6px 10px}
+.sd-c{display:grid;grid-template-columns:3em minmax(0,1fr) auto;gap:4px;font-size:12px;color:var(--sub);padding:6px 4px 0;font-weight:700}
+#sdList{list-style:none;margin:0;padding:0;overflow:auto;flex:1;overscroll-behavior:contain}
+#sdList button{display:grid;grid-template-columns:3em minmax(0,1fr);gap:4px;width:100%;text-align:left;border:0;border-bottom:1px solid #eef0f2;background:none;padding:10px 12px 10px 12px;min-height:46px;font-size:15px;align-items:center}
+#sdList button.on{background:#fff3c4;box-shadow:inset 4px 0 0 var(--ink)}
+.sd-n{font-weight:700;font-variant-numeric:tabular-nums}
+.sd-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sd-e{color:#9aa1a8}
+.sd-o{margin-left:4px;padding:0 4px;border-radius:4px;background:#fdecea;color:var(--red);font-size:11px}
+#sdList .empty{padding:20px 8px;font-size:13px}
 .cp{position:absolute;left:0;top:0;width:30px;height:30px;margin:-15px 0 0 -15px;border:3px solid var(--ink);border-radius:50%;background:#ffd84acc;pointer-events:auto;display:grid;place-items:center;font-size:12px;font-weight:700}
 .cp::before,.cp::after{content:"";position:absolute;background:var(--ink)}
 .cp::before{left:50%;top:-10px;bottom:-10px;width:2px;margin-left:-1px}
 .cp::after{top:50%;left:-10px;right:-10px;height:2px;margin-top:-1px}
 .cp span{position:relative;z-index:1;background:var(--acc);border-radius:50%;width:16px;height:16px;display:grid;place-items:center}
-.cp.ghost{background:#fff8}
+.cp.ghost{background:#fff8;border-style:dashed}
+.cp.old{pointer-events:none;opacity:.55;border-style:dotted;border-color:#56606a;background:#fff6}
+.cp.old span{width:auto;padding:0 3px;border-radius:4px;font-size:10px;background:#fff}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.pick .btn{font-size:13px;min-height:40px;padding:0 10px}
 #gAcc{position:absolute;left:0;top:0;border-radius:50%;background:#1a73e826;border:1px solid #1a73e880;pointer-events:none}
 #gDot{position:absolute;left:0;top:0;width:20px;height:20px;margin:-10px;border-radius:50%;background:var(--gps);border:3px solid #fff;box-shadow:0 0 0 1px #0004,0 1px 4px #0005;pointer-events:none}
 .fab{position:absolute;right:max(10px,env(safe-area-inset-right));top:10px;display:grid;gap:8px}
@@ -122,7 +140,7 @@ header h1{flex:1;margin:0 6px;font-size:18px;font-weight:700;line-height:1.2;ove
 #panel[hidden]{display:none}
 #panel .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #panel .row p{flex:1;margin:0;min-width:12em}
-.cpl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px}
+.cpl{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:4px}
 .cpl button{width:100%;text-align:left;border:1px solid var(--line);background:#fafbfc;border-radius:8px;padding:8px 10px;font-size:13px;min-height:40px}
 .cpl b{display:inline-block;width:1.6em}
 .tools{flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -132,6 +150,7 @@ header h1{flex:1;margin:0 6px;font-size:18px;font-weight:700;line-height:1.2;ove
 .tool:disabled{opacity:.4}
 </style>
 <section id="vMap" class="view" hidden>
+ <div class="mapwrap">
  <div id="stage">
   <img id="mapImg" alt="">
   <div id="marks"></div>
@@ -140,8 +159,14 @@ header h1{flex:1;margin:0 6px;font-size:18px;font-weight:700;line-height:1.2;ove
    <button id="zIn" type="button" aria-label="拡大"><span class="ms">add</span></button>
    <button id="zOut" type="button" aria-label="縮小"><span class="ms">remove</span></button>
    <button id="zFit" type="button" aria-label="全体表示"><span class="ms">fit_screen</span></button>
+   <button id="zSide" type="button" aria-label="ピン一覧の表示切替"><span class="ms">view_sidebar</span></button>
   </div>
   <div id="panel" hidden></div>
+ </div>
+ <aside id="side" aria-label="ピン一覧">
+  <div class="sd-h"><input id="sq" type="search" placeholder="絞り込み" aria-label="ピンの絞り込み"><div class="sd-c"><span id="sdNo">No.</span><span id="sdNm">名称</span><span id="sdCnt"></span></div></div>
+  <ol id="sdList"></ol>
+ </aside>
  </div>
  <nav class="tools" id="tools">
   <button class="tool" data-t="view" type="button">移動</button>
@@ -171,10 +196,12 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   <div class="ptop"><input id="q" type="search" placeholder="絞り込み（項目の文字）" aria-label="絞り込み"></div>
   <div class="ptop">
    <button id="exCols" class="btn sm" type="button"><span class="ms">edit</span>項目名の編集</button>
+   <button id="selMode" class="btn sm danger" type="button"><span class="ms">checklist</span>選択して削除</button>
    <button id="exCsv" class="btn sm" type="button"><span class="ms">download</span>CSV出力</button>
    <button id="exXlsx" class="btn sm" type="button"><span class="ms">table_view</span>Excel出力</button>
    <button id="exGs" class="btn sm primary" type="button"><span class="ms">cloud_upload</span>スプレッドシート送信<span id="gsN"></span></button>
   </div>
+  <div id="selBar"></div>
   <p class="cnt" id="cnt"></p>
   <div id="pinTbl"></div>
  </div>
@@ -208,6 +235,15 @@ details.fixc summary{min-height:44px;display:flex;align-items:center;font-weight
 .chk{display:flex;gap:10px;align-items:center;min-height:44px;margin:8px 0}
 .chk input{width:22px;height:22px;min-height:0;flex:none}
 .ok{color:#1e7b34}
+.menu .btn.two{flex-direction:column;align-items:flex-start;text-align:left;padding:10px 14px;gap:2px}
+.menu .btn.two small{font-weight:400;color:var(--sub);font-size:13px}
+.menu .btn:disabled{opacity:.45}
+#selBar{position:sticky;top:-16px;z-index:2;padding-top:4px;background:var(--bg)}
+.selbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff8d9;border:1px solid #efd389;border-radius:10px;padding:8px 10px;margin-bottom:10px}
+.selbar b{flex:1 1 6em}
+td.ck,th.ck{width:44px;text-align:center}
+td.ck input{width:22px;height:22px;min-height:0;vertical-align:middle}
+tr.sel td{background:#fff3c4}
 .menu{display:grid;gap:8px;margin:8px 0}
 .menu .btn{justify-content:flex-start;width:100%}
 #toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translate(-50%,20px);max-width:calc(100% - 32px);background:#101418;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:.2s;z-index:40}
@@ -400,7 +436,7 @@ async function listMenu(){
  $('#mBk').onclick=async()=>{closeModal();busy('バックアップを作成中…');try{const ms=await getAll('maps'),ps=await getAll('pins');const out=[];for(const m of ms)out.push({...m,blob:await b64(m.blob),thumb:m.thumb?await b64(m.thumb):null});download(new Blob([JSON.stringify({app:'pinmap',ver:1,at:Date.now(),maps:out,pins:ps})],{type:'application/json'}),`地図ピン_バックアップ_${stamp()}.json`);toast('バックアップを出力しました。')}finally{busy(false)}};
  $('#mRs').onclick=()=>$('#rsIn').click();
  $('#rsIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;closeModal();busy('読み込み中…');
-  try{const j=JSON.parse(await f.text());if(j.app!=='pinmap')throw 0;for(const m of j.maps){const old=await getOne('maps',m.id);await put('maps',{...m,sheetSig:old?old.sheetSig:m.sheetSig,delQueue:old?old.delQueue:m.delQueue,blob:await unb64(m.blob),thumb:m.thumb?await unb64(m.thumb):null})}for(const p of j.pins)await put('pins',p);await renderList();toast(`地図${j.maps.length}件・ピン${j.pins.length}件を読み込みました。`)}
+  try{const j=JSON.parse(await f.text());if(j.app!=='pinmap')throw 0;const keep=new Set(j.pins.map(p=>p.id));for(const m of j.maps){const old=await getOne('maps',m.id);const nm={...m,sheetSig:old?old.sheetSig:m.sheetSig,delQueue:old?old.delQueue:m.delQueue,blob:await unb64(m.blob),thumb:m.thumb?await unb64(m.thumb):null};await put('maps',nm);await relocateImported(old,nm,keep)}for(const p of j.pins)await put('pins',p);await renderList();toast(`地図${j.maps.length}件・ピン${j.pins.length}件を読み込みました。`)}
   catch{toast('バックアップファイルの形式が正しくありません。')}finally{busy(false)}};
  await pr;
 }
@@ -410,7 +446,7 @@ async function unb64(s){const [h,d]=s.split(',');const bin=atob(d),u=new Uint8Ar
 /* ---------- 地図表示 ---------- */
 async function openMap(id,replace){
  const m=await getOne('maps',id);if(!m)return;
- S.map=m;S.pins=(await pinsOf(id)).sort((a,b)=>a.no-b.no);S.tf=buildTf(m.calib);S.mode='view';S.ghost=null;
+ S.map=m;S.pins=(await pinsOf(id)).sort((a,b)=>a.no-b.no);S.tf=buildTf(m.calib);S.mode='view';S.ghost=null;S.selPin=null;$('#sq').value='';$('#side').hidden=!S.side;
  if(S.imgUrl)URL.revokeObjectURL(S.imgUrl);S.imgUrl=URL.createObjectURL(m.blob);
  const im=$('#mapImg');im.style.width=m.w+'px';im.style.height=m.h+'px';im.src=S.imgUrl;
  history[replace?'replaceState':'pushState']({v:'vMap'},'');
@@ -424,13 +460,15 @@ function zoomAt(px,py,f,nx=px,ny=py){const v=S.v,ns=Math.max(S.minS,Math.min(8,v
 function centerOn(x,y,s){const r=stage.getBoundingClientRect(),v=S.v;if(s)v.s=Math.max(v.s,s);v.x=r.width/2-x*v.s;v.y=r.height/2-y*v.s;apply()}
 let marks=[];
 function renderMarks(){
- let h=S.pins.map(p=>`<button class="pin" type="button" data-id="${esc(p.id)}" aria-label="ピン No.${p.no}">${p.no}</button>`).join('');
- if(S.mode==='calib')h+=S.map.calib.map((c,i)=>`<div class="cp" data-i="${i}"><span>${i+1}</span></div>`).join('');
+ const hidePins=S.map.relocate&&!S.tf;
+ let h=(hidePins?[]:S.pins).map(p=>`<button class="pin${p.id===S.selPin?' on':''}" type="button" data-id="${esc(p.id)}" aria-label="ピン No.${p.no}">${p.no}</button>`).join('');
+ if(S.mode==='calib'&&S.map.recalib&&S.map.prevCalib)h+=S.map.prevCalib.map((c,i)=>`<div class="cp old" data-o="${i}"><span>旧${i+1}</span></div>`).join('');
+ if(S.mode==='calib')h+=S.map.calib.map((c,i)=>`<div class="cp${S.moveCp===i?' ghost':''}" data-i="${i}"><span>${i+1}</span></div>`).join('');
  if(S.ghost)h+=S.ghost.cp?'<div class="cp ghost"><span>+</span></div>':'<div class="pin ghost">+</div>';
  h+='<div id="gAcc" hidden></div><div id="gDot" hidden></div>';
- $('#marks').innerHTML=h;
+ $('#marks').innerHTML=h;renderSide();
  const els=$$('#marks .pin,#marks .cp');
- marks=els.map(el=>{if(el.classList.contains('ghost'))return [el,S.ghost.x,S.ghost.y];if(el.classList.contains('pin')){const p=S.pins.find(q=>q.id===el.dataset.id);return [el,p.x,p.y]}const c=S.map.calib[+el.dataset.i];return [el,c.x,c.y]});
+ marks=els.map(el=>{if(el.dataset.o!=null){const c=S.map.prevCalib[+el.dataset.o];return [el,c.x,c.y]}if(el.classList.contains('ghost')&&!el.dataset.i)return [el,S.ghost.x,S.ghost.y];if(el.classList.contains('pin')){const p=S.pins.find(q=>q.id===el.dataset.id);return [el,p.x,p.y]}const c=S.map.calib[+el.dataset.i];return [el,c.x,c.y]});
  place();
 }
 function place(){
@@ -466,12 +504,35 @@ stage.addEventListener('wheel',e=>{e.preventDefault();const r=stage.getBoundingC
 $('#zIn').onclick=()=>{const r=stage.getBoundingClientRect();zoomAt(r.width/2,r.height/2,1.6)};
 $('#zOut').onclick=()=>{const r=stage.getBoundingClientRect();zoomAt(r.width/2,r.height/2,1/1.6)};
 $('#zFit').onclick=fit;
+S.side=LS.get('pinmap.side')!==false;
+$('#zSide').onclick=()=>{S.side=!S.side;LS.set('pinmap.side',S.side);$('#side').hidden=!S.side;renderSide()};
+{let lw=0,lh=0;new ResizeObserver(()=>{const r=stage.getBoundingClientRect();if(!r.width){lw=0;return}if(lw&&S.view==='vMap'&&S.map){S.v.x+=(r.width-lw)/2;S.v.y+=(r.height-lh)/2;apply()}lw=r.width;lh=r.height}).observe(stage)}
+function renderSide(){
+ const sd=$('#side');if(sd.hidden||!S.map)return;
+ const m=S.map,f=m.fields[0],q=$('#sq').value.trim().toLowerCase(),hide=m.relocate&&!S.tf;
+ const nm=p=>f?String(p.vals[f.id]??''):'';
+ $('#sdNo').textContent=col(m,'no');$('#sdNm').textContent=f?f.label:'';
+ const list=S.pins.filter(p=>!q||String(p.no)===q||nm(p).toLowerCase().includes(q)).sort((a,b)=>a.no-b.no);
+ $('#sdCnt').textContent=q?`${list.length}/${S.pins.length}件`:`${S.pins.length}件`;
+ $('#sdList').innerHTML=list.length?list.map(p=>`<li><button type="button" data-id="${esc(p.id)}"${p.id===S.selPin?' class="on"':''}><span class="sd-n">${p.no}</span><span class="sd-t">${esc(nm(p))||'<span class="sd-e">（未入力）</span>'}${!hide&&!inMap(p.x,p.y)?'<span class="sd-o">範囲外</span>':''}</span></button></li>`).join(''):`<li class="empty">${q?'該当するピンはありません。':'ピンはありません。'}</li>`;
+}
+function selectPin(id,center){
+ S.selPin=id;const p=S.pins.find(q=>q.id===id);
+ if(center&&p){if(inMap(p.x,p.y))centerOn(p.x,p.y,Math.min(2,S.minS*6));else toast('このピンは地図の範囲外です。')}
+ $$('#marks .pin').forEach(el=>el.classList.toggle('on',el.dataset.id===id));
+ $$('#sdList button').forEach(b=>{const on=b.dataset.id===id;b.classList.toggle('on',on);if(on)b.scrollIntoView({block:'nearest'})});
+}
+$('#sq').addEventListener('input',renderSide);
+$('#sdList').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;const p=S.pins.find(q=>q.id===b.dataset.id);if(!p)return;
+ if(S.map.relocate&&!S.tf)return toast('基準点の設定後に表示します。');
+ if(S.selPin===p.id)return pinForm(p);
+ selectPin(p.id,true)});
 addEventListener('resize',()=>{if(S.view==='vMap')apply()});
 function onTap(e,t){
  const r=stage.getBoundingClientRect(),x=(e.clientX-r.left-S.v.x)/S.v.s,y=(e.clientY-r.top-S.v.y)/S.v.s;
  const pe=t.el.closest&&t.el.closest('.pin:not(.ghost)'),ce=t.el.closest&&t.el.closest('.cp:not(.ghost)');
- if(S.mode==='calib'){if(ce)return calibEdit(+ce.dataset.i);if(inMap(x,y))calibAdd(x,y);return}
- if(pe){const p=S.pins.find(q=>q.id===pe.dataset.id);if(p)pinForm(p);return}
+ if(S.mode==='calib'){if(S.moveCp!=null){if(!inMap(x,y))return;const c=S.map.calib[S.moveCp];c.x=x;c.y=y;S.moveCp=null;saveCalib();toast('基準点の位置を変更しました。');return}if(ce)return calibEdit(+ce.dataset.i);if(inMap(x,y))calibAdd(x,y);return}
+ if(pe){const p=S.pins.find(q=>q.id===pe.dataset.id);if(p){selectPin(p.id);pinForm(p)}return}
  if(S.mode==='add'&&inMap(x,y))newPin(x,y,'tap');
 }
 const inMap=(x,y)=>x>=0&&y>=0&&x<=S.map.w&&y<=S.map.h;
@@ -480,7 +541,7 @@ const inMap=(x,y)=>x>=0&&y>=0&&x<=S.map.w&&y<=S.map.h;
 $('#tools').addEventListener('click',e=>{const b=e.target.closest('.tool');if(!b)return;const t=b.dataset.t;
  if(t==='gps')return S.watch==null?gpsOn():gpsOff();
  if(t==='here')return pinHere();
- S.mode=S.mode===t&&t!=='view'?'view':t;renderMarks();renderMode();
+ const was=S.mode;S.mode=S.mode===t&&t!=='view'?'view':t;if(S.mode!=='calib')S.moveCp=null;renderMarks();renderMode();if(was==='calib'&&S.mode!=='calib')finishRelocate();
 });
 function renderMode(){
  $$('#tools .tool').forEach(b=>{const t=b.dataset.t;b.classList.toggle('on',t==='gps'?S.watch!=null:t===S.mode)});
@@ -489,14 +550,17 @@ function renderMode(){
  else if(S.mode==='calib'){
   const c=S.map.calib,tf=S.tf;
   const st=c.length<2?`あと${2-c.length}点設定すると、現在地を表示できます。`:c.length===2?'2点で設定済みです。3点以上にすると、地図の傾きやゆがみも補正します。':`${c.length}点で設定済みです（アフィン補正）。`+(tf&&tf.rms!=null?`誤差の目安は約${tf.rms.toFixed(1)}mです。`:'誤差の目安を表示するには4点以上が必要です。');
-  pn.hidden=false;pn.innerHTML=`<div class="row"><p><b>基準点の設定</b><br>緯度経度がわかる地点（交差点・建物の角など）を地図上でタップしてください。地図の端どうしなど、離れた地点を選ぶと精度が上がります。</p><button class="btn sm primary" type="button" data-a="end">完了</button></div><p class="hintx">${esc(st)}${tf?` 縮尺：1画素あたり約${tf.mpp<1?tf.mpp.toFixed(2):tf.mpp.toFixed(1)}m`:''}</p>`+(c.length?`<ul class="cpl">${c.map((p,i)=>`<li><button type="button" data-i="${i}"><b>${i+1}</b>緯度 ${p.lat.toFixed(6)}　経度 ${p.lng.toFixed(6)}</button></li>`).join('')}</ul>`:'')}
+  pn.hidden=false;pn.innerHTML=`${S.moveCp!=null?`<p class="warn" style="margin:0 0 8px">基準点 ${S.moveCp+1} の新しい位置をタップしてください。<button class="btn sm" type="button" data-a="mvx" style="margin-left:8px">取消</button></p>`:''}${S.map.relocate?'<p class="warn" style="margin:0 0 8px">差し替えた地図で基準点を2点以上設定し、「完了」を押すと、ピンを配置し直します。</p>':S.map.recalib?'<p class="warn" style="margin:0 0 8px">差し替えた地図で基準点を2点以上設定し、「完了」を押してください。完了するまでスプレッドシートへの送信を止めています。</p>':''}<div class="row"><p><b>基準点の設定</b>${c.length<2?'<br>緯度経度がわかる地点（交差点・建物の角など）をタップしてください。離れた地点を選ぶと精度が上がります。':''}</p><button class="btn sm primary" type="button" data-a="end">完了</button></div><p class="hintx">${esc(st)}${tf?` 縮尺：1画素あたり約${tf.mpp<1?tf.mpp.toFixed(2):tf.mpp.toFixed(1)}m`:''}</p>`+(c.length?`<ul class="cpl">${c.map((p,i)=>`<li><button type="button" data-i="${i}"><b>${i+1}</b>緯度 ${p.lat.toFixed(6)}　経度 ${p.lng.toFixed(6)}</button></li>`).join('')}</ul>`:'')}
+ else if(S.map.recalib){pn.hidden=false;pn.innerHTML=`<div class="row"><p>地図を差し替えました。基準点を設定し直してください（完了するまでスプレッドシートへの送信を止めています）。</p><button class="btn sm primary" type="button" data-a="calib">基準点設定</button></div>`}
+ else if(S.map.relocate){pn.hidden=false;pn.innerHTML=`<div class="row"><p>地図を差し替えました。基準点を設定し直すと、ピンを表示します。</p><button class="btn sm primary" type="button" data-a="calib">基準点設定</button></div>`}
  else if(S.watch!=null&&!S.tf){pn.hidden=false;pn.innerHTML=`<div class="row"><p>基準点が未設定のため、現在地を地図上に表示できません。基準点を2点以上設定してください。</p><button class="btn sm" type="button" data-a="calib">基準点設定</button></div>`}
  else pn.hidden=true;
  chip();
 }
 $('#panel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.a==='end'){S.mode='view';renderMarks();renderMode()}
+ if(b.dataset.a==='end'){const was=S.mode;S.mode='view';S.moveCp=null;renderMarks();renderMode();if(was==='calib')finishRelocate()}
  else if(b.dataset.a==='calib'){S.mode='calib';renderMarks();renderMode()}
+ else if(b.dataset.a==='mvx'){S.moveCp=null;renderMarks();renderMode()}
  else if(b.dataset.i!=null){const i=+b.dataset.i;centerOn(S.map.calib[i].x,S.map.calib[i].y);calibEdit(i)}});
 
 /* ---------- GPS ---------- */
@@ -536,14 +600,30 @@ function parseLL(s){const m=zen(s).match(/(-?\d+(?:\.\d+)?)\s*[,、\s]\s*(-?\d+(
 function llDialog(title,init,extra){
  let val=null;
  const pr=modal(title,`<label class="fld"><span>緯度, 経度</span><input id="ll" type="text" inputmode="decimal" autocomplete="off" placeholder="35.681236, 139.767125" value="${esc(init)}"></label>
+  ${S.map.recalib&&S.map.prevCalib&&S.map.prevCalib.length?`<div class="fld"><span>前の地図の基準点から入力</span><div class="pick">${S.map.prevCalib.map((c,i)=>`<button class="btn" type="button" data-pk="${i}">旧${i+1}</button>`).join('')}</div></div>`:''}
   <button class="btn sm" id="llGps" type="button"><span class="ms">my_location</span>現在地を入力</button>
   <p class="err" id="llErr"></p>
   <p class="hintx">Googleマップでその地点を長押しすると表示される「緯度, 経度」をそのまま貼り付けできます。現地で設定する場合は、その地点に立って「現在地を入力」を押してください（スマホのGPS誤差は数m〜十数mです）。</p>`,
-  [...(extra||[]),{label:'キャンセル',val:null},{label:'保存',cls:'primary',val:'ok',check:()=>{val=parseLL($('#ll').value);if(!val){$('#llErr').textContent='緯度, 経度は「35.681236, 139.767125」の形式で入力してください。';return false}return true}}]);
- $('#llGps').onclick=async()=>{const b=$('#llGps');b.disabled=true;$('#llErr').textContent='';try{const g=await getPos();$('#ll').value=`${g.lat.toFixed(7)}, ${g.lng.toFixed(7)}`;$('#llErr').textContent=`取得しました（精度 ±${Math.round(g.acc)}m）。`}catch(e){$('#llErr').textContent=e.message}b.disabled=false};
+  [...(extra||[]),{label:'キャンセル',val:null},{label:'保存',cls:'primary',val:'ok',check:()=>{val=parseLL($('#ll').value);if(!val){$('#llErr').className='err';$('#llErr').textContent='緯度, 経度は「35.681236, 139.767125」の形式で入力してください。';return false}return true}}]);
+ $$('#dlgB [data-pk]').forEach(b=>b.onclick=()=>{const c=S.map.prevCalib[+b.dataset.pk];$('#ll').value=`${c.lat.toFixed(7)}, ${c.lng.toFixed(7)}`;$('#llErr').className='hintx';$('#llErr').textContent=`旧${+b.dataset.pk+1}の座標を入力しました。地図上の同じ地点をタップしたか確認してください。`});
+ $('#llGps').onclick=async()=>{const b=$('#llGps');b.disabled=true;$('#llErr').textContent='';try{const g=await getPos();$('#ll').value=`${g.lat.toFixed(7)}, ${g.lng.toFixed(7)}`;$('#llErr').className='ok';$('#llErr').textContent=`取得しました（精度 ±${Math.round(g.acc)}m）。`}catch(e){$('#llErr').className='err';$('#llErr').textContent=e.message}b.disabled=false};
  return pr.then(r=>r==='ok'?{ok:val}:r);
 }
-async function saveCalib(){await put('maps',S.map);S.tf=buildTf(S.map.calib);renderMarks();renderMode();autoSync()}
+async function saveCalib(){
+ await put('maps',S.map);S.tf=buildTf(S.map.calib);
+ if(S.map.relocate&&S.tf){for(const p of S.pins){if(p.anchor&&p.anchor.lat!=null){[p.x,p.y]=S.tf.toPx(p.anchor.lat,p.anchor.lng);await put('pins',p)}}}
+ else if(S.tf){for(const p of S.pins){if(p.src==='gps'&&p.lat!=null){[p.x,p.y]=S.tf.toPx(p.lat,p.lng);await put('pins',p)}}}
+ renderMarks();renderMode();if(!S.map.relocate&&!S.map.recalib)autoSync();
+}
+async function finishRelocate(){
+ const m=S.map;
+ if(m.recalib){if(!S.tf)return toast('基準点を2点以上設定するまで、スプレッドシートへの送信を止めています。');m.recalib=false;delete m.prevCalib;await put('maps',m);renderMarks();renderMode();toast('基準点を更新しました。');return autoSync()}
+ if(!m.relocate)return;
+ if(!S.tf)return toast('基準点を2点以上設定するまで、ピンは表示されません。');
+ let out=0;for(const p of S.pins){delete p.anchor;if(!inMap(p.x,p.y))out++;await put('pins',p)}
+ m.relocate=false;await put('maps',m);renderMarks();renderMode();
+ toast(out?`ピンを配置し直しました。地図の範囲外のピンが${out}件あります。`:'ピンを配置し直しました。');autoSync();
+}
 async function calibAdd(x,y){
  S.ghost={x,y,cp:true};renderMarks();
  const r=await llDialog(`基準点 ${S.map.calib.length+1} の緯度経度`,'');S.ghost=null;
@@ -551,7 +631,8 @@ async function calibAdd(x,y){
 }
 async function calibEdit(i){
  const c=S.map.calib[i];
- const r=await llDialog(`基準点 ${i+1}`,`${c.lat.toFixed(7)}, ${c.lng.toFixed(7)}`,[{label:'削除',cls:'danger left',val:'del'}]);
+ const r=await llDialog(`基準点 ${i+1}`,`${c.lat.toFixed(7)}, ${c.lng.toFixed(7)}`,[{label:'削除',cls:'danger left',val:'del'},{label:'位置を変更',val:'move'}]);
+ if(r==='move'){S.moveCp=i;renderMarks();renderMode();return}
  if(r==='del'){S.map.calib.splice(i,1);await saveCalib();toast('削除しました。')}
  else if(r&&r.ok){c.lat=r.ok[0];c.lng=r.ok[1];await saveCalib();toast('保存しました。')}
 }
@@ -579,7 +660,7 @@ async function pinForm(p){
  if(r==='save'){
   const vals={};fs.forEach((f,i)=>{let v=$('#pf'+i).value.trim();if(f.type==='number'&&v!==''){v=Number(zen(v).replace(/,/g,''))}vals[f.id]=v});
   p.vals={...p.vals,...vals};const now=Date.now();if(isNew){p.id=uid();p.created=now}p.updated=now;
-  await put('pins',p);if(isNew)S.pins.push(p);toast(isNew?'ピンを登録しました。':'保存しました。');autoSync();
+  await put('pins',p);if(isNew)S.pins.push(p);S.selPin=p.id;toast(isNew?'ピンを登録しました。':'保存しました。');autoSync();
  }else if(r==='del'){
   if(await ask('ピン削除',`ピン No.${p.no} を削除します。この操作は取り消せません。よろしいですか？`)){await del('pins',p.id);S.pins=S.pins.filter(q=>q.id!==p.id);if(p.syncedAt){S.map.delQueue=[...(S.map.delQueue||[]),p.id];await put('maps',S.map)}toast('削除しました。');autoSync()}
  }
@@ -622,32 +703,101 @@ async function mapSettings(){
  const m=S.map;let nm=m.name,edit=false;
  const pr=modal('地図設定',`<label class="fld"><span>地図名</span><input id="sName" value="${esc(m.name)}" maxlength="60"></label>
   <div class="menu"><button class="btn" id="sFld" type="button"><span class="ms">edit</span>項目名の編集（${m.fields.map(f=>esc(f.label)).join('・')}）</button></div>
+  <div class="menu"><button class="btn" id="sRep" type="button"><span class="ms">swap_horiz</span>地図ファイルの差し替え（ピン・基準点は維持）</button></div>
   <div class="menu"><button class="btn" id="sShare" type="button"><span class="ms">share</span>共有用ファイル出力（地図・基準点・項目、ピンなし）</button></div>
   <p class="hintx">共有用ファイルをほかの端末で「メニュー → バックアップ読込」すると、同じ地図・同じスプレッドシートのシートに記録できます。</p>
   <p class="err" id="sErr"></p>
-  <div class="menu" style="margin-top:16px"><button class="btn danger" id="sDel" type="button"><span class="ms">delete</span>この地図を削除</button></div>`,
+  <div class="menu" style="margin-top:16px"><button class="btn danger" id="sPinAll" type="button"><span class="ms">delete_sweep</span>この地図のピンを全件削除</button><button class="btn danger" id="sDel" type="button"><span class="ms">delete</span>この地図を削除</button></div>`,
   [{label:'キャンセル',val:null},{label:'保存',cls:'primary',val:'save',check:()=>{nm=$('#sName').value.trim();if(!nm){$('#sErr').textContent='地図名を入力してください。';return false}return true}}]);
  $('#sFld').onclick=()=>{edit=true;closeModal()};
- $('#sShare').onclick=async()=>{const {sheetSig,delQueue,...rest}=m;download(new Blob([JSON.stringify({app:'pinmap',ver:1,at:Date.now(),maps:[{...rest,blob:await b64(m.blob),thumb:m.thumb?await b64(m.thumb):null}],pins:[]})],{type:'application/json'}),`${safeName(m.name)}_共有用_${stamp()}.json`);toast('共有用ファイルを出力しました。')};
+ $('#sRep').onclick=()=>{closeModal();replaceMap()};
+ $('#sPinAll').onclick=()=>{closeModal();if(!S.pins.length)return toast('削除するピンはありません。');deletePins(S.pins.map(p=>p.id),true)};
+ $('#sShare').onclick=async()=>{if(m.relocate||m.recalib)return toast('基準点の設定を完了してから出力してください。');const {sheetSig,delQueue,...rest}=m;download(new Blob([JSON.stringify({app:'pinmap',ver:1,at:Date.now(),maps:[{...rest,blob:await b64(m.blob),thumb:m.thumb?await b64(m.thumb):null}],pins:[]})],{type:'application/json'}),`${safeName(m.name)}_共有用_${stamp()}.json`);toast('共有用ファイルを出力しました。')};
  $('#sDel').onclick=async()=>{closeModal();if(await ask('地図削除',`「${m.name}」とピン${S.pins.length}件を削除します。スプレッドシートのシートは削除しません。この操作は取り消せません。よろしいですか？`)){for(const p of S.pins)await del('pins',p.id);await del('maps',m.id);gpsOff();S.map=null;toast('削除しました。');history.back()}};
  const r=await pr;
  if(edit)return fieldEditor();
  if(r==='save'){m.name=nm;await put('maps',m);bar();toast('保存しました。');autoSync()}
 }
 
+/* ---------- 地図ファイルの差し替え ---------- */
+function pickFile(accept){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept=accept;i.hidden=true;document.body.appendChild(i);i.onchange=()=>{ok(i.files[0]||null);i.remove()};i.click()})}
+async function replaceMap(){
+ const f=await pickFile('image/*,application/pdf,.pdf');if(!f)return;
+ const m=S.map;let r;
+ try{busy('読み込み中…');r=(f.type==='application/pdf'||/\.pdf$/i.test(f.name))?await pdfImage(f):await normImage(f)}catch(e){busy(false);return toast('地図を読み込めませんでした。'+(e.message||''))}
+ busy(false);if(!r)return;
+ const canGeo=!!S.tf;let k=null;
+ const pr=modal('地図ファイルの差し替え',`<p>新しい地図：${r.w}×${r.h}画素（現在：${m.w}×${m.h}画素）<br>差し替え方法を選択してください。</p>
+  <div class="menu">
+   <button class="btn two" type="button" data-k="same">同じ範囲の地図・基準点はそのまま使う<small>改訂版・解像度違いなど。ピンと基準点を、縦横の比率に合わせて移します。</small></button>
+   <button class="btn two" type="button" data-k="re">同じ範囲の地図・基準点を設定し直す<small>ピンは縦横の比率に合わせて移し、基準点だけを新しい地図で設定し直します。現在地で登録したピンは、緯度経度から位置を合わせます。</small></button>
+   <button class="btn two" type="button" data-k="geo"${canGeo?'':' disabled'}>範囲・縮尺・向きが異なる地図・基準点を設定し直す<small>新しい地図で基準点を設定し直すと、すべてのピンを緯度経度から配置し直します。</small></button>
+  </div>${canGeo?'':'<p class="hintx">「範囲・縮尺・向きが異なる地図」は、現在の地図に基準点が2点以上ある場合に選択できます。</p>'}`,[{label:'キャンセル',val:null}]);
+ $$('#dlgB [data-k]').forEach(b=>b.onclick=()=>{k=b.dataset.k;closeModal()});
+ await pr;if(!k)return;
+ busy('差し替え中…');
+ try{
+  if(k==='same'||k==='re'){const sx=r.w/m.w,sy=r.h/m.h;for(const p of S.pins){p.x*=sx;p.y*=sy;await put('pins',p)}m.calib.forEach(c=>{c.x*=sx;c.y*=sy});if(k==='re'){m.prevCalib=m.calib;m.calib=[];m.recalib=true}}
+  else{for(const p of S.pins){const [la,ln]=pinLL(p,S.tf);p.anchor={lat:la,lng:ln};await put('pins',p)}m.calib=[];m.relocate=true}
+  Object.assign(m,{blob:r.blob,thumb:await thumb(r.blob),w:r.w,h:r.h,rev:(m.rev||1)+1});
+  await put('maps',m);busy(false);
+  await openMap(m.id,true);
+  if(k!=='same'){S.mode='calib';renderMarks();renderMode();toast('地図を差し替えました。基準点を設定してください。')}
+  else{toast('地図を差し替えました。');autoSync()}
+ }catch(e){busy(false);toast('差し替えできませんでした。'+(e.message||''))}
+}
+// 共有用ファイルで新しい版の地図を読み込んだとき、この端末のピンを新しい地図に合わせる
+async function relocateImported(old,m,keep){
+ if(!old||(m.rev||1)<=(old.rev||1)||old.blob===m.blob)return;
+ const oldTf=buildTf(old.calib),newTf=buildTf(m.calib);
+ for(const p of await pinsOf(m.id)){
+  if(keep.has(p.id))continue;
+  if(m.relocate&&oldTf){const [la,ln]=pinLL(p,oldTf);p.anchor={lat:la,lng:ln}}
+  else if(oldTf&&newTf){const [la,ln]=pinLL(p,oldTf);if(la!=null)[p.x,p.y]=newTf.toPx(la,ln)}
+  else{p.x*=m.w/old.w;p.y*=m.h/old.h}
+  await put('pins',p);
+ }
+}
+
+/* ---------- ピンの削除（選択・全件） ---------- */
+async function deletePins(ids,all){
+ const n=ids.length,sent=S.pins.filter(p=>ids.includes(p.id)&&p.syncedAt).length;
+ if(!await ask(all?'ピン全件削除':'ピン削除',`${all?`この地図のピン${n}件をすべて`:`選択したピン${n}件を`}削除します。${sent?`スプレッドシートに送信済みの${sent}件は、シートの行も削除します。`:''}この操作は取り消せません。よろしいですか？`))return false;
+ busy('削除中…');
+ try{
+  const q=new Set(S.map.delQueue||[]);
+  for(const id of ids){const p=S.pins.find(x=>x.id===id);await del('pins',id);if(p&&p.syncedAt)q.add(id)}
+  S.map.delQueue=[...q];await put('maps',S.map);
+  S.pins=S.pins.filter(p=>!ids.includes(p.id));S.sel=null;
+ }finally{busy(false)}
+ toast(`${n}件を削除しました。`);autoSync();
+ if(S.view==='vPins')renderPins();else renderMarks();
+ return true;
+}
+$('#selMode').onclick=()=>{S.sel=S.sel?null:new Set();renderPins()};
+$('#selBar').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+ if(a==='all'){const vis=filtered();const allOn=vis.every(p=>S.sel.has(p.id));vis.forEach(p=>allOn?S.sel.delete(p.id):S.sel.add(p.id));renderPins()}
+ else if(a==='cancel'){S.sel=null;renderPins()}
+ else if(a==='del'){if(!S.sel.size)return toast('削除するピンを選択してください。');await deletePins([...S.sel],false)}});
+
 /* ---------- ピン一覧・出力 ---------- */
-function openPins(fromPop){if(!fromPop)history.pushState({v:'vPins'},'');show('vPins');renderPins()}
+function openPins(fromPop){if(!fromPop){history.pushState({v:'vPins'},'');S.sel=null}show('vPins');renderPins()}
+function filtered(){const fs=S.map.fields,q=$('#q').value.trim().toLowerCase();return S.pins.filter(p=>!q||fs.some(f=>String(p.vals[f.id]??'').toLowerCase().includes(q))||String(p.no)===q)}
 function renderPins(){
- const m=S.map,fs=m.fields,q=$('#q').value.trim().toLowerCase();
- const list=S.pins.filter(p=>!q||fs.some(f=>String(p.vals[f.id]??'').toLowerCase().includes(q))||String(p.no)===q);
+ const m=S.map,fs=m.fields,q=$('#q').value.trim(),list=filtered(),sel=S.sel;
+ $('#selMode').hidden=!!sel;
+ $('#selBar').innerHTML=sel?`<div class="selbar"><b>${sel.size}件選択</b><button class="btn sm" type="button" data-a="all">${list.length&&list.every(p=>sel.has(p.id))?'全選択を解除':'全選択'}</button><button class="btn sm danger" type="button" data-a="del"${sel.size?'':' disabled'}><span class="ms">delete</span>削除</button><button class="btn sm" type="button" data-a="cancel">キャンセル</button></div>`:'';
  $('#cnt').textContent=q?`${S.pins.length}件中 ${list.length}件`:`${S.pins.length}件`;
  if(!list.length){$('#pinTbl').innerHTML=`<p class="empty">${q?'該当するピンはありません。':'ピンはありません。'}</p>`;return}
  const head=[col(m,'no'),...fs.map(f=>f.label),col(m,'lat'),col(m,'lng'),col(m,'src'),col(m,'created')];
+ const ck=p=>sel?`<td class="ck" data-l="選択"><input type="checkbox" tabindex="-1" aria-label="No.${p.no}を選択"${sel.has(p.id)?' checked':''}></td>`:'';
  const cfg=GS.get();$('#gsN').textContent=`（未送信 ${unsent(m,S.pins)}件）`;
- $('#pinTbl').innerHTML=`<div class="tbl"><table class="stack"><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${list.map(p=>{const [la,ln]=pinLL(p,S.tf);const L=j=>`data-l="${esc(head[j])}"`;return `<tr data-id="${esc(p.id)}"><td class="num" ${L(0)}>${p.no}</td>${fs.map((f,j)=>`<td class="${f.type==='number'?'num':'w'}" ${L(j+1)}>${esc(p.vals[f.id]??'')}</td>`).join('')}<td class="num" ${L(fs.length+1)}>${la!=null?la.toFixed(6):''}</td><td class="num" ${L(fs.length+2)}>${ln!=null?ln.toFixed(6):''}</td><td ${L(fs.length+3)}>${p.src==='gps'?'現在地':'地図上で指定'}</td><td ${L(fs.length+4)}>${fmt(p.created)}</td></tr>`}).join('')}</tbody></table></div>`;
+ $('#pinTbl').innerHTML=`<div class="tbl"><table class="stack"><thead><tr>${sel?'<th class="ck">選択</th>':''}${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${list.map(p=>{const [la,ln]=pinLL(p,S.tf);const L=j=>`data-l="${esc(head[j])}"`;return `<tr data-id="${esc(p.id)}"${sel&&sel.has(p.id)?' class="sel"':''}>${ck(p)}<td class="num" ${L(0)}>${p.no}</td>${fs.map((f,j)=>`<td class="${f.type==='number'?'num':'w'}" ${L(j+1)}>${esc(p.vals[f.id]??'')}</td>`).join('')}<td class="num" ${L(fs.length+1)}>${la!=null?la.toFixed(6):''}</td><td class="num" ${L(fs.length+2)}>${ln!=null?ln.toFixed(6):''}</td><td ${L(fs.length+3)}>${p.src==='gps'?'現在地':'地図上で指定'}</td><td ${L(fs.length+4)}>${fmt(p.created)}</td></tr>`}).join('')}</tbody></table></div>`;
 }
 $('#q').addEventListener('input',renderPins);
-$('#pinTbl').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;const p=S.pins.find(q=>q.id===tr.dataset.id);if(!p)return;S.pending=()=>{centerOn(p.x,p.y,1);pinForm(p)};history.back()});
+$('#pinTbl').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;const p=S.pins.find(q=>q.id===tr.dataset.id);if(!p)return;
+ if(S.sel){e.preventDefault();S.sel.has(p.id)?S.sel.delete(p.id):S.sel.add(p.id);renderPins();return}
+ S.pending=()=>{centerOn(p.x,p.y,1);pinForm(p)};history.back()});
 const headOf=m=>[col(m,'no'),...m.fields.map(f=>f.label),col(m,'lat'),col(m,'lng'),col(m,'acc'),col(m,'src'),col(m,'x'),col(m,'y'),col(m,'by'),col(m,'created'),col(m,'updated'),col(m,'map')];
 const rowOf=(m,tf,p)=>{const [la,ln]=pinLL(p,tf);return [p.no,...m.fields.map(f=>p.vals[f.id]??''),la==null?'':+la.toFixed(7),ln==null?'':+ln.toFixed(7),p.acc==null?'':Math.round(p.acc*10)/10,p.src==='gps'?'現在地':'地図上で指定',Math.round(p.x),Math.round(p.y),p.by||'',fmt(p.created),fmt(p.updated),m.name]};
 function tableOf(m,pins){const tf=buildTf(m.calib);return [headOf(m),...pins.slice().sort((a,b)=>a.no-b.no).map(p=>rowOf(m,tf,p))]}
@@ -659,7 +809,7 @@ $('#exGs').onclick=async()=>{
 
 /* ---------- Googleスプレッドシート連携 ---------- */
 const keysOf=m=>['no',...m.fields.map(f=>'f:'+f.id),'lat','lng','acc','src','x','y','by','created','updated','map'];
-const sig=m=>JSON.stringify([headOf(m),keysOf(m),m.calib,m.name]);
+const sig=m=>JSON.stringify([headOf(m),keysOf(m),m.calib,m.name,m.rev||1]);
 const isUnsent=p=>!p.syncedAt||p.updated>p.syncedAt;
 function unsent(m,pins){return (m.sheetSig&&m.sheetSig!==sig(m)?pins.length:pins.filter(isUnsent).length)+(m.delQueue||[]).length}
 async function api(body,url=apiUrl()){
@@ -680,7 +830,7 @@ async function gsPost(body){
  return j;
 }
 async function syncMap(id){
- const m=S.map&&S.map.id===id?S.map:await getOne('maps',id);if(!m)return 0;
+ const m=S.map&&S.map.id===id?S.map:await getOne('maps',id);if(!m||m.relocate||m.recalib)return 0;
  const pins=await pinsOf(id),tf=buildTf(m.calib),sg=sig(m),dels=m.delQueue||[];
  const full=m.sheetSig!==sg;
  if(full&&!pins.length&&!m.sheetSig)return 0;
@@ -744,7 +894,7 @@ function showLogin(msg){
  const last=LS.get('pinmap.lastId');if(last&&!$('#lgId').value)$('#lgId').value=last;
  history.replaceState({v:'vLogin'},'');show('vLogin');
 }
-function expired(){LS.set('pinmap.sess',null);showLogin('ログインの有効期限が切れたか、アカウントが無効になりました。再度ログインしてください。')}
+function expired(){LS.set('pinmap.sess',null);showLogin('ログインが無効になりました（有効期限切れ、別の端末での同じIDのログイン、アカウント停止のいずれか）。再度ログインしてください。')}
 $('#lgShow').onchange=e=>$('#lgPw').type=e.target.checked?'text':'password';
 $('#lgForm').addEventListener('submit',async e=>{
  e.preventDefault();const err=$('#lgErr'),btn=$('#lgBtn');

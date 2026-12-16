@@ -16,6 +16,7 @@
  * A列（ピンID）は行の照合に使うため非表示にしています。削除・変更しないでください。
  */
 const SESSION_DAYS = 30;   // ログインの有効日数（この期間はオフラインでも利用可）
+const ALLOW_MULTI_LOGIN = true; // true：同じIDで複数端末から同時にログイン可／false：新しくログインすると、ほかの端末は次の通信時にログアウト
 const MAX_FAIL = 5;        // この回数続けて失敗すると一時ロック
 const LOCK_MIN = 15;       // ロック時間（分）
 const ACC = 'アカウント';
@@ -156,6 +157,7 @@ function login_(ss, d) {
   sh.getRange(a.row, 5).setValue(new Date());
   const props = PropertiesService.getScriptProperties(), now = Date.now();
   Object.entries(props.getProperties()).forEach(([k, v]) => { if (k.indexOf('S_') === 0) { try { if (JSON.parse(v).exp < now) props.deleteProperty(k); } catch (e) { props.deleteProperty(k); } } });
+  if (!ALLOW_MULTI_LOGIN) Object.entries(props.getProperties()).forEach(([k, v]) => { if (k.indexOf('S_') === 0) { try { if (JSON.parse(v).id === a.id) props.deleteProperty(k); } catch (e) {} } });
   const token = Utilities.getUuid() + Utilities.getUuid().replace(/-/g, '');
   const exp = now + SESSION_DAYS * 864e5;
   props.setProperty('S_' + token, JSON.stringify({ id: a.id, exp: exp }));
