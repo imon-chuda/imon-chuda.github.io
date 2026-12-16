@@ -66,7 +66,28 @@ header h1{flex:1;margin:0 6px;font-size:18px;font-weight:700;line-height:1.2;ove
 .note{font-size:13px;color:var(--sub);margin:16px 0 0}
 .warn{background:#fff4d6;border:1px solid #efd389;padding:10px 12px;border-radius:8px;font-size:14px;margin:0 0 12px}
 </style>
-<section id="vList" class="view page">
+<style>
+#vLogin{display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));overflow:auto;background:var(--ink)}
+.login{width:100%;max-width:400px;background:#fff;border-radius:16px;padding:28px 24px 24px}
+.login h2{margin:0 0 4px;font-size:22px}
+.login>p{margin:0 0 12px;color:var(--sub);font-size:14px}
+.login .btn{width:100%;margin-top:8px;font-size:17px;min-height:50px}
+.login .err{min-height:1.4em}
+</style>
+<section id="vLogin" class="view" hidden>
+ <form class="login" id="lgForm" novalidate>
+  <h2>地図ピン記録</h2>
+  <p>ログインIDとパスワードを入力してください。</p>
+  <label class="fld" id="lgUrlBox" hidden><span>接続先URL（Apps ScriptのウェブアプリURL）</span><input id="lgUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label>
+  <label class="fld"><span>ログインID</span><input id="lgId" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="50"></label>
+  <label class="fld"><span>パスワード</span><input id="lgPw" type="password" autocomplete="current-password" maxlength="100"></label>
+  <label class="chk"><input type="checkbox" id="lgShow">パスワードを表示</label>
+  <p class="err" id="lgErr" role="alert"></p>
+  <button class="btn primary" id="lgBtn" type="submit">ログイン</button>
+ </form>
+</section>
+
+<section id="vList" class="view page" hidden>
  <div class="wrap">
   <div id="secWarn"></div>
   <input id="fileIn" type="file" accept="image/*,application/pdf,.pdf" hidden>
@@ -213,7 +234,13 @@ const LIB={pdf:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.j
 const TYPES={text:'文字',number:'数値',long:'長文'};
 const COLS=[['no','No'],['lat','緯度'],['lng','経度'],['acc','位置精度(m)'],['src','取得方法'],['x','画像X(px)'],['y','画像Y(px)'],['by','登録者'],['created','登録日時'],['updated','更新日時'],['map','地図名']];
 const col=(m,k)=>(m.cols&&m.cols[k])||COLS.find(c=>c[0]===k)[1];
-const GS={get(){try{return JSON.parse(localStorage.getItem('pinmap.gs'))||{}}catch{return {}}},set(v){try{localStorage.setItem('pinmap.gs',JSON.stringify(v))}catch{}}};
+/* ===== 管理者設定：Apps ScriptのウェブアプリURLをここに貼り付けて公開する ===== */
+const CONFIG={apiUrl:''};
+/* ============================================================================ */
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const apiUrl=()=>CONFIG.apiUrl||LS.get('pinmap.url')||'';
+const GS={get(){const g=LS.get('pinmap.gs')||{};const ss=LS.get('pinmap.sess');return {url:apiUrl(),session:ss&&ss.token,by:ss?ss.name:'',auto:g.auto!==false}},set(v){LS.set('pinmap.gs',{auto:v.auto})}};
+const sess=()=>{const x=LS.get('pinmap.sess');return x&&x.exp>Date.now()?x:null};
 const defFields=()=>[{id:uid(),label:'名称',type:'text'},{id:uid()+'b',label:'種別',type:'text'},{id:uid()+'c',label:'数量',type:'number'},{id:uid()+'d',label:'備考',type:'long'}];
 
 /* ---------- IndexedDB ---------- */
@@ -225,7 +252,7 @@ const getOne=(s,k)=>req(os(s).get(k));
 const put=(s,v)=>req(os(s,'readwrite').put(v));
 const del=(s,k)=>req(os(s,'readwrite').delete(k));
 const pinsOf=id=>req(os('pins').index('mapId').getAll(id));
-function openDB(){return new Promise((ok,ng)=>{const r=indexedDB.open('pinmap',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('maps',{keyPath:'id'});d.createObjectStore('pins',{keyPath:'id'}).createIndex('mapId','mapId')};r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)})}
+function openDB(uid){return new Promise((ok,ng)=>{const r=indexedDB.open('pinmap_'+uid,1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('maps',{keyPath:'id'});d.createObjectStore('pins',{keyPath:'id'}).createIndex('mapId','mapId')};r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)})}
 
 /* ---------- 共通UI ---------- */
 let tt;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2800)}
@@ -314,7 +341,8 @@ const S={maps:[],map:null,pins:[],tf:null,v:{s:1,x:0,y:0},minS:.1,mode:'view',gp
 /* ---------- 画面切替・ヘッダー ---------- */
 function bar(){
  const v=S.view,h=$('#bar');
- if(v==='vList')h.innerHTML=`<h1>地図ピン記録</h1><button class="ib" id="hMenu" type="button" aria-label="メニュー"><span class="ms">more_vert</span></button>`;
+ if(v==='vLogin')h.innerHTML='<h1>地図ピン記録</h1>';
+ else if(v==='vList')h.innerHTML=`<h1>地図ピン記録</h1><button class="ib" id="hMenu" type="button" aria-label="メニュー"><span class="ms">more_vert</span></button>`;
  else if(v==='vMap')h.innerHTML=`<button class="ib" id="hBack" type="button" aria-label="戻る"><span class="ms">arrow_back</span></button><h1>${esc(S.map.name)}</h1><button class="ib" id="hPins" type="button" aria-label="ピン一覧"><span class="ms">list_alt</span></button><button class="ib" id="hSet" type="button" aria-label="地図設定"><span class="ms">settings</span></button>`;
  else h.innerHTML=`<button class="ib" id="hBack" type="button" aria-label="戻る"><span class="ms">arrow_back</span></button><h1>ピン一覧（${esc(S.map.name)}）</h1>`;
 }
@@ -323,6 +351,7 @@ $('#bar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
  if(b.id==='hBack')history.back();else if(b.id==='hPins')openPins();else if(b.id==='hSet')mapSettings();else if(b.id==='hMenu')listMenu()});
 addEventListener('popstate',e=>{
  if(closeModal){closeModal()}
+ if(S.view==='vLogin'||!db){history.replaceState({v:'vLogin'},'');return}
  const v=e.state&&e.state.v||'vList';
  if(v==='vList'||!S.map){gpsOff();show('vList');renderList()}
  else if(v==='vMap'){show('vMap');requestAnimationFrame(()=>{renderMarks();renderMode();if(S.pending){S.pending();S.pending=null}})}
@@ -353,15 +382,20 @@ $('#fileIn').onchange=async e=>{
 
 async function listMenu(){
  const pr=modal('メニュー',`<div class="menu">
-  <button class="btn" id="mGs" type="button"><span class="ms">cloud_sync</span>Googleスプレッドシート連携の設定</button>
+  <div class="meta">ログイン中：${esc((sess()||{}).name||'')}（${esc((sess()||{}).id||'')}）</div>
+  <button class="btn" id="mGs" type="button"><span class="ms">cloud_sync</span>送信設定</button>
   <button class="btn" id="mGsAll" type="button"><span class="ms">cloud_upload</span>全地図をスプレッドシートへ送信</button>
   <button class="btn" id="mAll" type="button"><span class="ms">table_view</span>全地図のExcel出力（地図ごとにシート）</button>
   <button class="btn" id="mBk" type="button"><span class="ms">save</span>バックアップ出力（JSON）</button>
   <button class="btn" id="mRs" type="button"><span class="ms">upload_file</span>バックアップ読込</button>
+  <button class="btn" id="mPw" type="button"><span class="ms">key</span>パスワード変更</button>
+  <button class="btn danger" id="mOut" type="button"><span class="ms">logout</span>ログアウト</button>
   <input id="rsIn" type="file" accept="application/json,.json" hidden></div>
   <p class="hintx">バックアップには地図画像とピンがすべて含まれます。別の端末へ移すときにも使用します。</p>`,[{label:'閉じる',val:0}]);
  $('#mGs').onclick=()=>{closeModal();setTimeout(gsSettings)};
  $('#mGsAll').onclick=()=>{closeModal();syncAll()};
+ $('#mPw').onclick=()=>{closeModal();setTimeout(changePw)};
+ $('#mOut').onclick=()=>{closeModal();setTimeout(logout)};
  $('#mAll').onclick=async()=>{closeModal();const ms=await getAll('maps');if(!ms.length)return toast('出力するデータはありません。');const sh=[];for(const m of ms)sh.push([m.name,tableOf(m,await pinsOf(m.id))]);exportXlsx(sh,`地図ピン_全地図_${stamp()}.xlsx`)};
  $('#mBk').onclick=async()=>{closeModal();busy('バックアップを作成中…');try{const ms=await getAll('maps'),ps=await getAll('pins');const out=[];for(const m of ms)out.push({...m,blob:await b64(m.blob),thumb:m.thumb?await b64(m.thumb):null});download(new Blob([JSON.stringify({app:'pinmap',ver:1,at:Date.now(),maps:out,pins:ps})],{type:'application/json'}),`地図ピン_バックアップ_${stamp()}.json`);toast('バックアップを出力しました。')}finally{busy(false)}};
  $('#mRs').onclick=()=>$('#rsIn').click();
@@ -609,7 +643,7 @@ function renderPins(){
  $('#cnt').textContent=q?`${S.pins.length}件中 ${list.length}件`:`${S.pins.length}件`;
  if(!list.length){$('#pinTbl').innerHTML=`<p class="empty">${q?'該当するピンはありません。':'ピンはありません。'}</p>`;return}
  const head=[col(m,'no'),...fs.map(f=>f.label),col(m,'lat'),col(m,'lng'),col(m,'src'),col(m,'created')];
- const cfg=GS.get();$('#gsN').textContent=cfg.url?`（未送信 ${unsent(m,S.pins)}件）`:'（未設定）';
+ const cfg=GS.get();$('#gsN').textContent=`（未送信 ${unsent(m,S.pins)}件）`;
  $('#pinTbl').innerHTML=`<div class="tbl"><table class="stack"><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${list.map(p=>{const [la,ln]=pinLL(p,S.tf);const L=j=>`data-l="${esc(head[j])}"`;return `<tr data-id="${esc(p.id)}"><td class="num" ${L(0)}>${p.no}</td>${fs.map((f,j)=>`<td class="${f.type==='number'?'num':'w'}" ${L(j+1)}>${esc(p.vals[f.id]??'')}</td>`).join('')}<td class="num" ${L(fs.length+1)}>${la!=null?la.toFixed(6):''}</td><td class="num" ${L(fs.length+2)}>${ln!=null?ln.toFixed(6):''}</td><td ${L(fs.length+3)}>${p.src==='gps'?'現在地':'地図上で指定'}</td><td ${L(fs.length+4)}>${fmt(p.created)}</td></tr>`}).join('')}</tbody></table></div>`;
 }
 $('#q').addEventListener('input',renderPins);
@@ -619,7 +653,6 @@ const rowOf=(m,tf,p)=>{const [la,ln]=pinLL(p,tf);return [p.no,...m.fields.map(f=
 function tableOf(m,pins){const tf=buildTf(m.calib);return [headOf(m),...pins.slice().sort((a,b)=>a.no-b.no).map(p=>rowOf(m,tf,p))]}
 $('#exCols').onclick=()=>fieldEditor();
 $('#exGs').onclick=async()=>{
- if(!GS.get().url)return gsSettings();
  busy('スプレッドシートに送信中…');
  try{const n=await syncMap(S.map.id);toast(n?`${n}件をスプレッドシートに送信しました。`:'未送信のデータはありません。')}catch(e){toast(e.message)}finally{busy(false);renderPins()}
 };
@@ -629,17 +662,22 @@ const keysOf=m=>['no',...m.fields.map(f=>'f:'+f.id),'lat','lng','acc','src','x',
 const sig=m=>JSON.stringify([headOf(m),keysOf(m),m.calib,m.name]);
 const isUnsent=p=>!p.syncedAt||p.updated>p.syncedAt;
 function unsent(m,pins){return (m.sheetSig&&m.sheetSig!==sig(m)?pins.length:pins.filter(isUnsent).length)+(m.delQueue||[]).length}
-async function gsPost(body,cfg=GS.get()){
- if(!cfg.url)throw new Error('スプレッドシート連携が未設定です。');
+async function api(body,url=apiUrl()){
+ if(!url)throw new Error('接続先URLが設定されていません。');
  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),45000);
  try{
-  const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,token:cfg.token||''}),signal:ac.signal});
+  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:ac.signal});
   const j=await r.json().catch(()=>null);
-  if(!j)throw new Error('スプレッドシートの応答を読み取れません。Apps Scriptのデプロイ設定（アクセスできるユーザー：全員）を確認してください。');
-  if(!j.ok)throw new Error(j.error==='token'?'合言葉が一致しません。':(j.error||'スプレッドシートへの送信に失敗しました。'));
+  if(!j)throw new Error('サーバーの応答を読み取れません。Apps Scriptのデプロイ設定（アクセスできるユーザー：全員）を確認してください。');
   return j;
- }catch(e){if(e.name==='AbortError'||e instanceof TypeError)throw new Error('スプレッドシートに接続できません。通信状態とURLを確認してください。');throw e}
+ }catch(e){if(e.name==='AbortError'||e instanceof TypeError)throw new Error('サーバーに接続できません。通信状態を確認してください。');throw e}
  finally{clearTimeout(t)}
+}
+async function gsPost(body){
+ const ss=sess();if(!ss){expired();throw new Error('ログインの有効期限が切れました。')}
+ const j=await api({...body,session:ss.token});
+ if(!j.ok){if(j.error==='session'){expired();throw new Error('ログインの有効期限が切れたか、アカウントが無効になりました。')}throw new Error(j.error||'スプレッドシートへの送信に失敗しました。')}
+ return j;
 }
 async function syncMap(id){
  const m=S.map&&S.map.id===id?S.map:await getOne('maps',id);if(!m)return 0;
@@ -648,9 +686,8 @@ async function syncMap(id){
  if(full&&!pins.length&&!m.sheetSig)return 0;
  const send=full?pins:pins.filter(isUnsent);
  if(!full&&!send.length&&!dels.length)return 0;
- const cfg=GS.get();
  await gsPost({action:'upsert',full,mapId:m.id,mapName:m.name,header:headOf(m),keys:keysOf(m),textCols:m.fields.map((f,i)=>f.type==='number'?-1:i+1).filter(i=>i>0),
-  rows:send.map(p=>({id:p.id,values:rowOf(m,tf,p)})),deletes:full?[]:dels,device:cfg.by||''},cfg);
+  rows:send.map(p=>({id:p.id,values:rowOf(m,tf,p)})),deletes:full?[]:dels});
  const now=Date.now();
  for(const p of send){const cur=await getOne('pins',p.id);if(cur&&cur.updated===p.updated){cur.syncedAt=now;await put('pins',cur)}
   const mem=S.pins.find(q=>q.id===p.id);if(mem&&mem.updated===p.updated)mem.syncedAt=now}
@@ -668,22 +705,18 @@ async function autoSync(){
 }
 addEventListener('online',autoSync);
 async function gsSettings(){
- const c=GS.get();let v=null;
- const pr=modal('Googleスプレッドシート連携',`<label class="fld"><span>ウェブアプリのURL</span><input id="gUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(c.url||'')}"></label>
-  <label class="fld"><span>合言葉（Apps Scriptに設定した文字列）</span><input id="gTok" type="text" autocomplete="off" value="${esc(c.token||'')}"></label>
-  <label class="fld"><span>登録者名（ピンと送信記録に残す名前）</span><input id="gBy" type="text" maxlength="30" value="${esc(c.by||'')}"></label>
-  <label class="chk"><input type="checkbox" id="gAuto"${c.auto!==false?' checked':''}>ピンの登録・変更・削除のたびに自動で送信する</label>
+ const c=GS.get(),ss=sess();
+ const pr=modal('送信設定',`<div class="meta">ログイン中：${esc(ss?ss.name:'')}（${esc(ss?ss.id:'')}）<br>ログイン有効期限：${ss?fmt(ss.exp):''}</div>
+  <label class="chk"><input type="checkbox" id="gAuto"${c.auto?' checked':''}>ピンの登録・変更・削除のたびに自動で送信する</label>
   <button class="btn sm" id="gTest" type="button"><span class="ms">wifi_tethering</span>接続テスト</button>
   <p class="err" id="gMsg"></p>
-  <p class="hintx">地図ごとにシートを作成し、ピン1件を1行として書き込みます。地図画像は送信しません。圏外で登録したピンは「未送信」として残り、通信が戻ったときに送信します。設定方法は同梱の README を参照してください。</p>`,
-  [{label:'キャンセル',val:null},{label:'保存',cls:'primary',val:'save',check:()=>{v=read();if(v.url&&!/^https:\/\/script\.google\.com\/.+\/exec$/.test(v.url)){$('#gMsg').className='err';$('#gMsg').textContent='URLは「https://script.google.com/」で始まり「/exec」で終わる形式で入力してください。';return false}return true}}]);
- const read=()=>({url:$('#gUrl').value.trim(),token:$('#gTok').value.trim(),by:$('#gBy').value.trim(),auto:$('#gAuto').checked});
+  <p class="hintx">地図ごとにシートを作成し、ピン1件を1行として書き込みます。地図画像は送信しません。圏外で登録したピンは「未送信」として残り、通信が戻ったときに送信します。</p>`,
+  [{label:'キャンセル',val:null},{label:'保存',cls:'primary',val:'save'}]);
  $('#gTest').onclick=async()=>{const m=$('#gMsg'),b=$('#gTest');b.disabled=true;m.className='hintx';m.textContent='接続中…';
-  try{const j=await gsPost({action:'ping'},read());m.className='ok';m.textContent=`接続しました（スプレッドシート：${j.name||''}）。`}catch(e){m.className='err';m.textContent=e.message}b.disabled=false};
- if(await pr==='save'){GS.set(v);toast('保存しました。');if(S.view==='vPins')renderPins()}
+  try{const j=await gsPost({action:'me'});m.className='ok';m.textContent=`接続しました（スプレッドシート：${j.sheet||''}）。`}catch(e){m.className='err';m.textContent=e.message}b.disabled=false};
+ if(await pr==='save'){GS.set({auto:$('#gAuto').checked});toast('保存しました。');if(S.view==='vPins')renderPins()}
 }
 async function syncAll(){
- if(!GS.get().url)return gsSettings();
  busy('スプレッドシートに送信中…');let n=0;
  try{for(const m of await getAll('maps'))n+=await syncMap(m.id);toast(n?`${n}件をスプレッドシートに送信しました。`:'未送信のデータはありません。')}catch(e){toast(e.message)}finally{busy(false)}
 }
@@ -703,12 +736,60 @@ async function exportXlsx(sheets,name){
  }catch(e){toast(e.message||'Excelファイルを作成できませんでした。')}finally{busy(false)}
 }
 
+/* ---------- ログイン ---------- */
+function showLogin(msg){
+ gpsOff();if(closeModal)closeModal();busy(false);db&&db.close();db=null;S.map=null;
+ $('#lgUrlBox').hidden=!!CONFIG.apiUrl;$('#lgUrl').value=LS.get('pinmap.url')||'';
+ $('#lgPw').value='';$('#lgErr').textContent=msg||'';
+ const last=LS.get('pinmap.lastId');if(last&&!$('#lgId').value)$('#lgId').value=last;
+ history.replaceState({v:'vLogin'},'');show('vLogin');
+}
+function expired(){LS.set('pinmap.sess',null);showLogin('ログインの有効期限が切れたか、アカウントが無効になりました。再度ログインしてください。')}
+$('#lgShow').onchange=e=>$('#lgPw').type=e.target.checked?'text':'password';
+$('#lgForm').addEventListener('submit',async e=>{
+ e.preventDefault();const err=$('#lgErr'),btn=$('#lgBtn');
+ const url=CONFIG.apiUrl||$('#lgUrl').value.trim(),id=$('#lgId').value.trim(),pw=$('#lgPw').value;
+ if(!CONFIG.apiUrl&&!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url))return err.textContent='接続先URLは「https://script.google.com/」で始まり「/exec」で終わる形式で入力してください。';
+ if(!id||!pw)return err.textContent='ログインIDとパスワードを入力してください。';
+ btn.disabled=true;err.textContent='';btn.textContent='ログイン中…';
+ try{
+  const j=await api({action:'login',id,pw},url);
+  if(!j.ok)throw new Error(j.error||'ログインできませんでした。');
+  if(!CONFIG.apiUrl)LS.set('pinmap.url',url);
+  LS.set('pinmap.sess',{token:j.session,id:j.id,name:j.name,exp:j.exp});LS.set('pinmap.lastId',j.id);
+  $('#lgPw').value='';await start();toast(`${j.name}さんでログインしました。`);
+ }catch(ex){err.textContent=ex.message}
+ finally{btn.disabled=false;btn.textContent='ログイン'}
+});
+async function logout(){
+ const n=(await getAll('pins')).filter(isUnsent).length;
+ if(!await ask('ログアウト',(n?`未送信のピンが${n}件あります。未送信のピンはこの端末に残り、次回同じIDでログインしたときに送信できます。`:'')+'ログアウトします。よろしいですか？','ログアウト','primary'))return;
+ const ss=sess();if(ss&&navigator.onLine)api({action:'logout',session:ss.token}).catch(()=>{});
+ LS.set('pinmap.sess',null);showLogin();toast('ログアウトしました。');
+}
+async function changePw(){
+ let v=null;
+ const pr=modal('パスワード変更',`<label class="fld"><span>現在のパスワード</span><input id="pw0" type="password" autocomplete="current-password"></label>
+  <label class="fld"><span>新しいパスワード（8文字以上）</span><input id="pw1" type="password" autocomplete="new-password"></label>
+  <label class="fld"><span>新しいパスワード（確認）</span><input id="pw2" type="password" autocomplete="new-password"></label>
+  <p class="err" id="pwErr"></p>`,
+  [{label:'キャンセル',val:null},{label:'変更',cls:'primary',val:'ok',check:()=>{const a=$('#pw0').value,b=$('#pw1').value,e=t=>{$('#pwErr').textContent=t;return false};
+   if(!a)return e('現在のパスワードを入力してください。');if(b.length<8)return e('新しいパスワードは8文字以上で入力してください。');if(b!==$('#pw2').value)return e('新しいパスワード（確認）が一致しません。');v=[a,b];return true}}]);
+ if(await pr!=='ok')return;
+ busy('変更中…');try{await gsPost({action:'changePw',old:v[0],pw:v[1]});toast('パスワードを変更しました。')}catch(e){toast(e.message)}finally{busy(false)}
+}
+async function start(){
+ const ss=sess();if(!ss)return showLogin();
+ try{db=await openDB(ss.id)}catch{showLogin('ブラウザの保存領域を利用できません。プライベートブラウズを解除してください。');return}
+ history.replaceState({v:'vList'},'');show('vList');renderList();
+ if(navigator.onLine)api({action:'me',session:ss.token}).then(j=>{if(!j.ok&&j.error==='session')expired()}).catch(()=>{});
+}
+
 /* ---------- 起動 ---------- */
 (async()=>{
  if(!isSecureContext)$('#secWarn').innerHTML='<p class="warn">HTTPSで公開されていないため、現在地を取得できません。GitHub Pages などのHTTPS環境で公開してください。</p>';
- try{db=await openDB()}catch{$('#maps').innerHTML='<p class="warn">ブラウザの保存領域を利用できません。プライベートブラウズを解除してください。</p>';return}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}
- history.replaceState({v:'vList'},'');show('vList');renderList();
+ await start();
  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 }
